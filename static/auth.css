@@ -323,3 +323,22 @@ input:focus-visible, select:focus-visible { outline: none; }
     .scene .lamp, [data-theme="purple"] .scene .lamp { animation: none; }
     .blackout::after { animation: none; opacity: 0; }
 }
+
+/* ── Günün saati (dashboard'daki data-phase ile aynı) ────────────────────────
+   Gece ve mor temada: sabah/gündüz lamba sönük durur, pencereden güneş vurur
+   ve karartma/titreme olmaz. Akşam pencereden gün batımı, lamba yine yanar.
+   Gündüz teması zaten güneşli, ona dokunulmaz. */
+html:not([data-theme="light"])[data-phase="morning"] { --moon: rgba(255, 228, 175, .2); --mullion: rgba(0, 0, 0, .5); }
+html:not([data-theme="light"])[data-phase="day"]     { --moon: rgba(255, 240, 205, .24); --mullion: rgba(0, 0, 0, .5); }
+html:not([data-theme="light"])[data-phase="evening"] { --moon: rgba(255, 140, 80, .2); }
+
+html:not([data-theme="light"])[data-phase="morning"] .blackout,
+html:not([data-theme="light"])[data-phase="day"] .blackout { display: none; }
+
+html:not([data-theme="light"])[data-phase="morning"] .scene .lamp,
+html:not([data-theme="light"])[data-phase="day"] .scene .lamp { animation: none; opacity: .4; }
+
+html:not([data-theme="light"])[data-phase="morning"] .scene .window,
+html:not([data-theme="light"])[data-phase="day"] .scene .window {
+    width: 58vw; max-width: 780px; height: 64vh; filter: blur(5px);
+}

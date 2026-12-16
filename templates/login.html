@@ -11,8 +11,15 @@
         const t = localStorage.getItem('dashboard_theme') ||
             (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
         document.documentElement.setAttribute('data-theme', t);
+        // Günün saati: sabah/gündüz pencereden güneş vurur, akşam gün batımı, gece lamba
+        const hr = new Date().getHours();
+        document.documentElement.dataset.phase = hr < 6 ? 'night' : hr < 12 ? 'morning' : hr < 17 ? 'day' : hr < 20 ? 'evening' : 'night';
     </script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}?v=1">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#16110d">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-64.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}?v=2">
 </head>
 <body>
     <div class="scene" aria-hidden="true"><div class="window"></div><div class="lamp"></div><div class="ring"></div></div>
@@ -20,7 +27,15 @@
     <main class="stack">
     <div class="card">
         <h1>Tekrar hoş geldin</h1>
-        <p class="subtitle">Lamba yandı, masan seni bekliyor.</p>
+        <p class="subtitle" id="login-sub">Lamba yandı, masan seni bekliyor.</p>
+        <script>
+            document.getElementById('login-sub').textContent = {
+                morning: 'Günaydın, masan seni bekliyor.',
+                day: 'Masaya güneş vuruyor, seni bekliyor.',
+                evening: 'Hava kararıyor, lamba yandı.',
+                night: 'Lamba yandı, masan seni bekliyor.',
+            }[document.documentElement.dataset.phase] || 'Masan seni bekliyor.';
+        </script>
 
         {% if registered %}
         <div class="alert alert-success">Kayıt başarılı! Şimdi giriş yapabilirsin.</div>

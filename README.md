@@ -1,6 +1,6 @@
 # 🚀 Personal Dashboard
 
-🌐 **[Canlı Demo](https://dashboard-8rk5.onrender.com/)**
+🌐 **[Canlı Demo](https://dashboard-zeta-ten-43.vercel.app/)**
 
 Kişisel kullanım için geliştirilmiş, tek sayfadan oluşan bir **fullstack dashboard** uygulaması. Günlük hayatı kolaylaştırmak için birçok özelliği tek ekranda sunar.
 

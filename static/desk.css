@@ -946,3 +946,130 @@ button:focus-visible, a:focus-visible, .calendar-day:focus-visible, .habit-dot:f
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ══ Şarkıya göre ışık ═══════════════════════════════════════════════════════
+   Çalan şarkının kapak rengi, müzik alanının olduğu sol üst köşeden masaya
+   vurur. Renk ve açılıp kapanma yumuşak geçer (background-color animasyonu). */
+.music-glow {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-color: var(--mg, transparent);
+    -webkit-mask: radial-gradient(ellipse 78% 75% at 12% -6%, #000 0, rgba(0, 0, 0, .45) 40%, transparent 72%);
+            mask: radial-gradient(ellipse 78% 75% at 12% -6%, #000 0, rgba(0, 0, 0, .45) 40%, transparent 72%);
+    mix-blend-mode: screen;
+    opacity: 0;
+    transition: opacity 1.6s ease, background-color 2.4s ease;
+}
+.music-glow.on { opacity: .62; }
+[data-theme="purple"] .music-glow.on { opacity: .55; }
+[data-theme="light"] .music-glow { mix-blend-mode: multiply; }
+[data-theme="light"] .music-glow.on { opacity: .22; }
+
+/* ══ Takvimde günün izi ══════════════════════════════════════════════════════ */
+.day-trace {
+    position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%);
+    display: flex; gap: 2px; pointer-events: none;
+}
+.day-trace i { width: 4px; height: 4px; border-radius: 50%; }
+.day-trace .tr-pomo { background: var(--accent); }
+.day-trace .tr-habit { background: var(--success); border-radius: 1px; opacity: .5; }
+.day-trace .tr-habit.all { opacity: 1; }
+
+/* ══ Pomodoro → görev ════════════════════════════════════════════════════════ */
+.pomodoro-card .card-header { gap: 10px; }
+.pomodoro-card .card-title { flex: none; }
+.pomo-task {
+    display: block; width: auto; flex: 0 1 auto; min-width: 0; max-width: 48%; margin: 0 0 0 auto;
+    min-height: 26px; padding: 2px 24px 2px 10px;
+    font: 600 .76rem var(--font-main); color: var(--text-secondary);
+    background-color: var(--well); border: 1px dashed var(--edge-hi); border-radius: 999px;
+    text-overflow: ellipsis; cursor: pointer;
+}
+.pomo-task.linked { color: var(--accent); border: 1px solid var(--accent); background-color: var(--accent-soft); }
+.pomo-task[hidden] { display: none; }
+.todo-mins {
+    flex: none; font: 600 .7rem var(--font-mono); color: var(--text-muted);
+    padding: 1px 6px; border-radius: 999px; background: var(--well); white-space: nowrap;
+}
+.todo-focus { flex: none; color: var(--accent); font-size: .7rem; animation: focusPulse 2s ease-in-out infinite; }
+@keyframes focusPulse { 50% { opacity: .35; } }
+
+/* ══ Haftalık özet ═══════════════════════════════════════════════════════════ */
+.week-summary:not([hidden]) {
+    display: flex; align-items: center; gap: 28px; flex-wrap: wrap; flex-shrink: 0;
+    margin-bottom: 14px; padding: 14px 18px 14px 20px;
+    background: var(--card); background-image: var(--grain);
+    border: 1px solid var(--edge); border-left: 3px solid var(--accent);
+    border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
+    animation: wsIn .5s cubic-bezier(.2, .9, .3, 1.15);
+}
+.week-summary.closing { opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; }
+@keyframes wsIn { from { opacity: 0; transform: translateY(-8px); } }
+.ws-head h2 { font: 600 1.3rem var(--font-display); color: var(--text-primary); }
+.ws-head p { font-size: .8rem; color: var(--text-secondary); max-width: 26ch; }
+.ws-stats { display: flex; gap: 30px; flex-wrap: wrap; flex: 1; }
+.ws-stat { display: flex; flex-direction: column; min-width: 0; }
+.ws-stat b { font: 600 1.35rem var(--font-display); color: var(--accent); line-height: 1.15; }
+.ws-stat span { font-size: .78rem; color: var(--text-secondary); max-width: 24ch; }
+.ws-close {
+    background: none; border: 1px solid var(--edge-hi); color: var(--text-secondary);
+    min-height: 34px; padding: 0 14px; border-radius: var(--radius-sm); font: 600 .8rem var(--font-main);
+}
+.ws-close:hover { color: var(--text-primary); border-color: var(--accent); background: none; }
+
+/* ══ Uygulamayı yükle ════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+    .music-glow { transition: none; }
+    .todo-focus, .week-summary:not([hidden]) { animation: none; }
+}
+/* ══ ⋯ menüsü: düzen, yedek, şifre, çıkış ═══════════════════════════════════ */
+.more-picker { position: relative; }
+.more-toggle { position: relative; font-size: 1.25rem; line-height: 1; letter-spacing: .05em; }
+.more-picker.open .more-toggle { border-color: var(--accent); }
+.more-dot {
+    position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 0 2px var(--card), 0 0 8px var(--accent-glow);
+}
+.more-dot[hidden] { display: none; }
+.more-menu {
+    position: absolute; top: calc(100% + 10px); right: 0; z-index: 60;
+    min-width: 210px; padding: 6px;
+    background: var(--card); background-image: var(--grain);
+    border: 1px solid var(--edge-hi); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg), 0 0 40px -10px var(--accent-glow);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-8px) scale(.96); transform-origin: top right;
+    transition: opacity .22s ease, transform .28s cubic-bezier(.2, .9, .3, 1.25), visibility 0s .28s;
+}
+.more-menu::before {
+    content: ''; position: absolute; top: -6px; right: 14px; width: 10px; height: 10px;
+    background: var(--card); border-left: 1px solid var(--edge-hi); border-top: 1px solid var(--edge-hi);
+    transform: rotate(45deg);
+}
+.more-picker.open .more-menu {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity .22s ease, transform .28s cubic-bezier(.2, .9, .3, 1.25), visibility 0s;
+}
+.more-item {
+    width: 100%; display: flex; align-items: center; gap: 10px;
+    min-height: 38px; padding: 0 10px; border-radius: var(--radius-sm);
+    background: none; border: none; box-shadow: none;
+    color: var(--text-secondary); text-decoration: none; text-align: left;
+    font: 600 .86rem var(--font-main); cursor: pointer;
+    opacity: 0; transform: translateX(8px);
+    transition: background .15s, color .15s, opacity .22s, transform .28s cubic-bezier(.2, .9, .3, 1.2);
+}
+.more-item[hidden] { display: none; }
+.more-picker.open .more-item { opacity: 1; transform: none; }
+.more-picker.open .more-item:nth-child(2) { transition-delay: .03s; }
+.more-picker.open .more-item:nth-child(3) { transition-delay: .06s; }
+.more-picker.open .more-item:nth-child(4) { transition-delay: .09s; }
+.more-picker.open .more-item:nth-child(6) { transition-delay: .12s; }
+.more-item:hover, .more-item:focus-visible { background: var(--accent-soft); color: var(--text-primary); outline: none; }
+.more-ico { width: 20px; text-align: center; color: var(--accent); font-size: 1rem; }
+.more-install { color: var(--accent); }
+.more-logout:hover .more-ico, .more-logout:focus-visible .more-ico { color: var(--danger); }
+.more-sep { height: 1px; margin: 5px 6px; background: var(--rule); }
+@media (prefers-reduced-motion: reduce) {
+    .more-menu, .more-item { transition: none; }
+}

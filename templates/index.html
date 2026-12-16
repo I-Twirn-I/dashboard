@@ -6,11 +6,19 @@
     <title>Dashboard — {{ username }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Manrope:wght@400;500;600;700;800&family=Shantell+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=6">
+    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=7">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#16110d">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-64.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Masa">
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 </head>
 <body>
     <div class="bg-orbs" aria-hidden="true"></div>
+    <div class="music-glow" id="music-glow" aria-hidden="true"></div>
     <div id="toast-container"></div>
 
     <div class="container">
@@ -41,11 +49,27 @@
                     </div>
                 </div>
                 <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn" title="Tema değiştir">🌙</button>
-                <button type="button" class="btn-header" onclick="resetCardOrder()" title="Kartları varsayılan yerlerine döndür">Düzeni sıfırla</button>
-                <a href="/change-password" class="btn-header">Şifre</a>
-                <a href="/logout" class="btn-header">Çıkış</a>
+                <div class="more-picker" id="more-picker">
+                    <button type="button" class="theme-toggle more-toggle" id="more-btn" onclick="toggleMoreMenu(event)"
+                            title="Diğer seçenekler" aria-label="Diğer seçenekler" aria-haspopup="true" aria-expanded="false">⋯<span class="more-dot" id="more-dot" hidden></span></button>
+                    <div class="more-menu" id="more-menu" role="menu">
+                        <button type="button" class="more-item more-install" id="install-btn" role="menuitem" onclick="closeMoreMenu();installApp()" hidden>
+                            <span class="more-ico">⤓</span><span>Uygulamayı yükle</span></button>
+                        <button type="button" class="more-item" role="menuitem" onclick="closeMoreMenu();resetCardOrder()">
+                            <span class="more-ico">⊞</span><span>Düzeni sıfırla</span></button>
+                        <a href="/api/export" class="more-item" role="menuitem" download onclick="closeMoreMenu()">
+                            <span class="more-ico">⇩</span><span>Yedek indir</span></a>
+                        <a href="/change-password" class="more-item" role="menuitem">
+                            <span class="more-ico">⚿</span><span>Şifreni değiştir</span></a>
+                        <div class="more-sep" role="separator"></div>
+                        <a href="/logout" class="more-item more-logout" role="menuitem">
+                            <span class="more-ico">⏻</span><span>Çıkış yap</span></a>
+                    </div>
+                </div>
             </div>
         </div>
+
+        <div class="week-summary" id="week-summary" hidden></div>
 
         <div class="main-layout">
         <div class="grid" id="main-grid">
@@ -209,7 +233,9 @@
             <!-- Pomodoro -->
             <div class="card pomodoro-card" data-card="pomodoro">
                 <span class="card-drag-handle" title="Taşı">⠿</span>
-                <div class="card-header"><span class="card-title">Pomodoro</span></div>
+                <div class="card-header"><span class="card-title">Pomodoro</span>
+                    <select class="pomo-task" id="pomo-task" onchange="setPomoTask(this.value)"
+                            title="Bu seansın dakikaları seçtiğin görevin yanına yazılır" aria-label="Pomodoro'yu bir göreve bağla"></select></div>
                 <div class="pomodoro-ring">
                     <svg width="80" height="80" viewBox="0 0 80 80">
                         <defs>
@@ -373,6 +399,7 @@
             migrateLocalPomoStats();
             updatePomoStats();
             renderHabits();
+            renderWeekSummary();
             // Gece yarısı geçince "bugün" vurgularını tazele
             let _lastDay = todayKey();
             setInterval(() => {
@@ -817,11 +844,14 @@
                     <div class="todo-item ${t.done ? 'done' : ''} priority-${t.priority || 'medium'}" data-id="${t.id}" onclick="toggleTodo(${t.id})">
                         <div class="todo-checkbox"></div>
                         <span class="todo-text">${escapeHtml(t.text)}</span>
+                        ${t.mins ? `<span class="todo-mins" title="Bu göreve bağlı pomodoro süresi">🍅 ${fmtMins(t.mins)}</span>` : ''}
+                        ${!t.done && t.id === pomoTaskId ? '<span class="todo-focus" title="Pomodoro bu göreve bağlı">●</span>' : ''}
                         <button class="todo-delete" onclick="event.stopPropagation();deleteTodo(${t.id})">✕</button>
                     </div>
                 `).join('');
             }
             document.getElementById('todo-count').textContent = `${doneCount}/${todos.length}`;
+            renderPomoTasks();
         }
 
         function nextId(arr) {
@@ -849,6 +879,7 @@
             const t = (appData.todos || []).find(t => t.id === id);
             if (!t) return;
             t.done = !t.done;
+            if (t.done) t.done_at = todayKey(); else delete t.done_at;
             const el = document.querySelector(`.todo-item[data-id="${id}"]`);
             if (el) {
                 el.classList.add(t.done ? 'anim-check' : 'anim-uncheck');
@@ -859,7 +890,8 @@
             } else {
                 renderTodos();
             }
-            bgSave(`/api/todos/${id}/toggle`);
+            bgSave(`/api/todos/${id}/toggle`, 'POST', { date: todayKey() });
+            if (t.done && t.id === pomoTaskId) setPomoTask('');
         }
 
         function deleteTodo(id) {
@@ -952,15 +984,50 @@
             }).join('');
         }
 
-        function recordPomoSession(sessions = 1, minutes = 25, date = todayKey()) {
+        function recordPomoSession(sessions = 1, minutes = 25, date = todayKey(), todoId = null) {
             appData.pomo_log = appData.pomo_log || {};
             const d = pomoDay(date);
             appData.pomo_log[date] = { s: d.s + sessions, m: d.m + minutes };
+            const task = todoId != null && (appData.todos || []).find(t => t.id === todoId);
+            if (task) { task.mins = (task.mins || 0) + minutes; renderTodos(); }
             updatePomoStats();
+            renderCalendar();
+            const body = { date, sessions, minutes };
+            if (task) body.todo_id = todoId;
             fetch('/api/pomodoro/session', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ date, sessions, minutes })
-            }).then(r => r.ok && r.json()).then(log => { if (log) { appData.pomo_log = log; updatePomoStats(); } }).catch(() => {});
+                body: JSON.stringify(body)
+            }).then(r => r.ok && r.json()).then(res => {
+                if (!res) return;
+                if (res.pomo_log) { appData.pomo_log = res.pomo_log; appData.todos = res.todos; renderTodos(); }
+                else appData.pomo_log = res;
+                updatePomoStats(); renderCalendar();
+            }).catch(() => {});
+        }
+
+        // ── Pomodoro'yu bir göreve bağlama ──
+        let pomoTaskId = (() => { const v = parseInt(localStorage.getItem('pomo_task') || '', 10); return Number.isFinite(v) ? v : null; })();
+
+        function renderPomoTasks() {
+            const sel = document.getElementById('pomo-task');
+            if (!sel) return;
+            const open = (appData.todos || []).filter(t => !t.done);
+            if (pomoTaskId != null && !open.some(t => t.id === pomoTaskId)) {
+                pomoTaskId = null; localStorage.removeItem('pomo_task');
+            }
+            const cut = s => s.length > 34 ? s.slice(0, 33) + '…' : s;
+            sel.innerHTML = `<option value="">Görev seç</option>` + open.map(t =>
+                `<option value="${t.id}" ${t.id === pomoTaskId ? 'selected' : ''}>${escapeHtml(cut(t.text))}</option>`).join('');
+            sel.classList.toggle('linked', pomoTaskId != null);
+            sel.hidden = open.length === 0;
+        }
+
+        function setPomoTask(v) {
+            const id = parseInt(v, 10);
+            pomoTaskId = Number.isFinite(id) ? id : null;
+            if (pomoTaskId == null) localStorage.removeItem('pomo_task');
+            else localStorage.setItem('pomo_task', String(pomoTaskId));
+            renderTodos();
         }
 
         // Eski sürüm bugünün istatistiğini tarayıcıda tutuyordu: bir kez hesaba taşı.
@@ -1015,7 +1082,7 @@
                 pomoSeconds = pomoIsBreak ? POMO_BREAK : POMO_WORK;
                 pomoTotal = pomoSeconds;
                 document.getElementById('pomo-start').textContent = '▶ Başlat';
-                if (wasWork) recordPomoSession();
+                if (wasWork) recordPomoSession(1, 25, todayKey(), pomoTaskId);
                 playPomoSound();
                 flashPomoCard();
             } else {
@@ -1240,6 +1307,7 @@
         }
 
         function renderHabits() {
+            renderCalendar();   // takvimdeki alışkanlık noktaları da güncellensin
             const habits = appData.habits || [];
             const list = document.getElementById('habit-list');
             const week = lastNDays(7);
@@ -1388,6 +1456,7 @@
 
         function toggleMusicMenu(e) {
             e.stopPropagation();
+            closeMoreMenu();
             const picker = document.getElementById('music-picker');
             const open = !picker.classList.contains('open');
             picker.classList.toggle('open', open);
@@ -1435,6 +1504,7 @@
                 const data = await res.json();
                 if (seq !== musicSeq || source !== musicSource) return;
                 if (source === 'youtube') renderYoutube(data); else renderSpotify(data);
+                if (data.playing && data.album_art) setMusicGlow(data.album_art); else clearMusicGlow();
             } catch {}
         }
 
@@ -1573,9 +1643,25 @@
                 const isToday = d === today.getDate() && month === today.getMonth() && year === today.getFullYear();
                 const dateKey = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
                 const hasNote = !!calendarNotes[dateKey];
-                html += `<div class="calendar-day ${isToday ? 'today' : ''} ${hasNote ? 'has-note' : ''}" onclick="openCalNote('${dateKey}', ${d})">${d}</div>`;
+                const tr = dayTrace(dateKey);
+                html += `<div class="calendar-day ${isToday ? 'today' : ''} ${hasNote ? 'has-note' : ''}" onclick="openCalNote('${dateKey}', ${d})"${tr.title ? ` title="${tr.title}"` : ''}>${d}${tr.html}</div>`;
             }
             document.getElementById('calendar-grid').innerHTML = html;
+        }
+
+        // Günün izi: o gün kaç pomodoro yapıldı, alışkanlıkların kaçı tamamlandı
+        function dayTrace(key) {
+            if (!appData) return { html: '', title: '' };
+            const p = pomoDay(key);
+            const habits = appData.habits || [];
+            const done = habits.filter(h => (h.checks || {})[key]).length;
+            if (!p.s && !done) return { html: '', title: '' };
+            const parts = [];
+            if (p.s) parts.push(`${p.s} pomodoro (${fmtMins(p.m)})`);
+            if (done) parts.push(`${done}/${habits.length} alışkanlık`);
+            const pomoDots = '<i class="tr-pomo"></i>'.repeat(Math.min(p.s, 3));
+            const habitDot = done ? `<i class="tr-habit ${done === habits.length ? 'all' : ''}"></i>` : '';
+            return { html: `<span class="day-trace">${pomoDots}${habitDot}</span>`, title: parts.join(' · ') };
         }
 
         function changeMonth(dir) {
@@ -1767,6 +1853,141 @@
             // Öznitelik içinde (src="...", value="...") de güvenli olsun
             return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
+
+        // ── Haftalık özet (pazar günleri) ──────────────────────────────────────
+        function weekKey() {   // haftanın pazar gününün tarihi: kapatınca o hafta bir daha çıkmasın
+            const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return dateKey(d);
+        }
+
+        function renderWeekSummary() {
+            const el = document.getElementById('week-summary');
+            const forced = new URLSearchParams(location.search).has('ozet');
+            const dismissed = localStorage.getItem('ozet_kapat') === weekKey();
+            if (!forced && (new Date().getDay() !== 0 || dismissed)) { el.hidden = true; return; }
+
+            const days = lastNDays(7), inWeek = new Set(days);
+            const focus = days.reduce((a, k) => { const p = pomoDay(k); return { s: a.s + p.s, m: a.m + p.m }; }, { s: 0, m: 0 });
+            let best = null;
+            (appData.habits || []).forEach(h => { const s = habitStreak(h.checks || {}); if (s > 0 && (!best || s > best.s)) best = { s, h }; });
+            const doneTodos = (appData.todos || []).filter(t => t.done && inWeek.has(t.done_at)).length;
+            const topTask = (appData.todos || []).filter(t => t.mins).sort((a, b) => b.mins - a.mins)[0];
+
+            const stat = (val, lbl) => `<div class="ws-stat"><b>${val}</b><span>${lbl}</span></div>`;
+            el.innerHTML = `
+                <div class="ws-head"><h2>Bu hafta</h2><p>${focus.s ? 'Yedi günün kısa bir dökümü.' : 'Bu hafta pomodoro yok — yarın küçük bir seansla başla.'}</p></div>
+                <div class="ws-stats">
+                    ${stat(fmtMins(focus.m), `${focus.s} pomodoro ile odaklandın`)}
+                    ${stat(best ? `${best.s} gün` : '—', best ? `en uzun serin: ${escapeHtml(best.h.emoji || '')} ${escapeHtml(best.h.name)}` : 'henüz süren bir serin yok')}
+                    ${stat(doneTodos, 'görev bitirdin')}
+                    ${topTask ? stat(fmtMins(topTask.mins), `en çok: ${escapeHtml(topTask.text.length > 28 ? topTask.text.slice(0, 27) + '…' : topTask.text)}`) : ''}
+                </div>
+                <button type="button" class="ws-close" onclick="closeWeekSummary()" aria-label="Haftalık özeti kapat">Kapat</button>`;
+            el.hidden = false;
+        }
+
+        function closeWeekSummary() {
+            localStorage.setItem('ozet_kapat', weekKey());
+            const el = document.getElementById('week-summary');
+            el.classList.add('closing');
+            setTimeout(() => { el.hidden = true; el.classList.remove('closing'); }, 250);
+        }
+
+        // ── Şarkıya göre ışık: kapağın rengi masaya vurur ──────────────────────
+        let glowArt = '';
+        function artColor(img) {
+            const c = document.createElement('canvas'); c.width = c.height = 32;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, 32, 32);
+            const px = ctx.getImageData(0, 0, 32, 32).data;
+            let r = 0, g = 0, b = 0, w = 0;
+            for (let i = 0; i < px.length; i += 4) {
+                const R = px[i] / 255, G = px[i + 1] / 255, B = px[i + 2] / 255;
+                const mx = Math.max(R, G, B), mn = Math.min(R, G, B), l = (mx + mn) / 2;
+                const s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+                const wt = s * s * (1 - Math.abs(l - 0.5) * 1.6) + 0.02;   // canlı ve orta tonlar ağır basar
+                r += R * wt; g += G * wt; b += B * wt; w += wt;
+            }
+            // HSL'de doygunluğu ve parlaklığı ışık gibi görünecek aralığa çek
+            let [R, G, B] = [r / w, g / w, b / w];
+            const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+            let h = 0;
+            if (mx !== mn) {
+                const d = mx - mn;
+                h = mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4;
+                h *= 60; if (h < 0) h += 360;
+            }
+            const sat = mx === mn ? 0 : Math.max(0.5, Math.min(0.9, (mx - mn) / (1 - Math.abs(mx + mn - 1)) * 1.3));
+            return `hsl(${Math.round(h)} ${Math.round(sat * 100)}% 60%)`;
+        }
+
+        function setMusicGlow(url) {
+            if (!url) { clearMusicGlow(); return; }
+            if (url === glowArt) return;
+            glowArt = url;
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                if (glowArt !== url) return;
+                try {
+                    const el = document.getElementById('music-glow');
+                    el.style.setProperty('--mg', artColor(img));
+                    el.classList.add('on');
+                } catch { clearMusicGlow(); }
+            };
+            img.onerror = () => { if (glowArt === url) clearMusicGlow(); };
+            img.src = url;
+        }
+
+        function clearMusicGlow() {
+            glowArt = '';
+            document.getElementById('music-glow').classList.remove('on');
+        }
+
+        // ── Uygulama olarak kurulum ────────────────────────────────────────────
+        let installPrompt = null;
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+        }
+        function setInstallVisible(on) {
+            document.getElementById('install-btn').hidden = !on;
+            document.getElementById('more-dot').hidden = !on;   // ⋯ üstünde küçük işaret: menüde yeni bir şey var
+        }
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            installPrompt = e;
+            setInstallVisible(true);
+        });
+        window.addEventListener('appinstalled', () => {
+            installPrompt = null;
+            setInstallVisible(false);
+            showToast('Uygulama yüklendi. Artık masaüstünden ya da ana ekrandan açabilirsin.', 'success');
+        });
+        async function installApp() {
+            if (!installPrompt) return;
+            installPrompt.prompt();
+            await installPrompt.userChoice.catch(() => null);
+            installPrompt = null;
+            setInstallVisible(false);
+        }
+
+        // ── ⋯ menüsü ───────────────────────────────────────────────────────────
+        function toggleMoreMenu(e) {
+            e.stopPropagation();
+            closeMusicMenu();
+            const picker = document.getElementById('more-picker');
+            const open = !picker.classList.contains('open');
+            picker.classList.toggle('open', open);
+            document.getElementById('more-btn').setAttribute('aria-expanded', open);
+            if (open) picker.querySelector('.more-item:not([hidden])')?.focus({ preventScroll: true });
+        }
+        function closeMoreMenu() {
+            document.getElementById('more-picker').classList.remove('open');
+            document.getElementById('more-btn').setAttribute('aria-expanded', 'false');
+        }
+        document.addEventListener('click', e => {
+            if (!document.getElementById('more-picker').contains(e.target)) closeMoreMenu();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMoreMenu(); });
 
         init();
     </script>

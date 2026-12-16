@@ -593,10 +593,16 @@ def add_todo():
 @app.route('/api/todos/<int:todo_id>/toggle', methods=['POST'])
 @login_required
 def toggle_todo(todo_id):
+    # Bitiş günü haftalık özette "bu hafta biten görevler" için tutulur
+    done_day = _client_date(request.get_json(silent=True) or {}).isoformat()
     def _toggle(data):
         for t in data['todos']:
             if t['id'] == todo_id:
                 t['done'] = not t['done']
+                if t['done']:
+                    t['done_at'] = done_day
+                else:
+                    t.pop('done_at', None)
                 break
     data = atomic_update(_toggle)
     return jsonify(data['todos'])
@@ -828,6 +834,9 @@ def add_pomo_session():
         minutes  = max(0, min(int(body.get('minutes', 25 * sessions)), 24 * 60))
     except (TypeError, ValueError):
         return jsonify({'error': 'Geçersiz değer.'}), 400
+    todo_id = body.get('todo_id')
+    if not isinstance(todo_id, int) or isinstance(todo_id, bool):
+        todo_id = None
     cutoff = (date.today() - timedelta(days=POMO_KEEP_DAYS)).isoformat()
     def _add(data):
         log = data.get('pomo_log') or {}
@@ -836,8 +845,74 @@ def add_pomo_session():
         entry['m'] += minutes
         log[day] = entry
         data['pomo_log'] = {k: v for k, v in log.items() if k >= cutoff}
+        # Seans bir göreve bağlıysa dakikayı görevin üstüne de yaz
+        if todo_id is not None:
+            for t in data.get('todos', []):
+                if t.get('id') == todo_id:
+                    t['mins'] = min(int(t.get('mins') or 0) + minutes, 100000)
+                    break
     data = atomic_update(_add)
+    if todo_id is not None:
+        return jsonify({'pomo_log': data['pomo_log'], 'todos': data.get('todos', [])})
     return jsonify(data['pomo_log'])
+
+
+# ── Yedek ──────────────────────────────────────────────────────────────────────
+
+@app.route('/api/export')
+@login_required
+@rate_limit(10, 60)
+def export_data():
+    """Kullanıcının kendi verisini (notlar, görevler, alışkanlıklar...) JSON
+    dosyası olarak indirir. Şifre / güvenlik cevabı / Spotify jetonları
+    kullanıcı satırının ayrı sütunlarında durur, buraya girmez."""
+    from datetime import date
+    payload = {
+        'app': 'dashboard',
+        'exported_at': date.today().isoformat(),
+        'username': current_user.username,
+        'data': load_data(),
+    }
+    body = json.dumps(payload, ensure_ascii=False, indent=2)
+    fname = f'dashboard-yedek-{date.today().isoformat()}.json'
+    return app.response_class(body, mimetype='application/json', headers={
+        'Content-Disposition': f'attachment; filename="{fname}"',
+        'Cache-Control': 'no-store',
+    })
+
+
+# ── Uygulama olarak kurulum (PWA) ──────────────────────────────────────────────
+
+@app.route('/manifest.webmanifest')
+def web_manifest():
+    manifest = {
+        'name': 'Gece Masası — Dashboard',
+        'short_name': 'Masa',
+        'description': 'Notların, görevlerin, alışkanlıkların ve müziğin tek masada.',
+        'start_url': '/',
+        'scope': '/',
+        'display': 'standalone',
+        'background_color': '#16110d',
+        'theme_color': '#16110d',
+        'lang': 'tr',
+        'icons': [
+            {'src': '/static/icons/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
+            {'src': '/static/icons/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
+            {'src': '/static/icons/icon-maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+        ],
+    }
+    return app.response_class(json.dumps(manifest, ensure_ascii=False),
+                              mimetype='application/manifest+json')
+
+
+@app.route('/sw.js')
+def service_worker():
+    # Kök kapsamlı olması için /static altında değil, burada sunulur.
+    resp = app.send_static_file('sw.js')
+    resp.headers['Content-Type'] = 'application/javascript'
+    resp.headers['Cache-Control'] = 'no-cache'
+    resp.headers['Service-Worker-Allowed'] = '/'
+    return resp
 
 
 # ── Calendar Notes API ─────────────────────────────────────────────────────────
