@@ -4,634 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard — {{ username }}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Manrope:wght@400;500;600;700;800&family=Shantell+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=5">
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
-    <style>
-        :root {
-            --font-main: 'Outfit', sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
-            --radius: 16px;
-            --radius-sm: 10px;
-            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        [data-theme="dark"] {
-            --bg-primary: #0a0a0f;
-            --bg-secondary: #12121a;
-            --bg-card: rgba(255, 255, 255, 0.04);
-            --bg-card-hover: rgba(255, 255, 255, 0.07);
-            --bg-input: rgba(255, 255, 255, 0.06);
-            --border: rgba(255, 255, 255, 0.08);
-            --border-hover: rgba(255, 255, 255, 0.15);
-            --text-primary: #e8e8ed;
-            --text-secondary: #7a7a8a;
-            --text-muted: #4a4a5a;
-            --accent: #6c63ff;
-            --accent-soft: rgba(108, 99, 255, 0.12);
-            --accent-glow: rgba(108, 99, 255, 0.25);
-            --success: #34d399;
-            --success-soft: rgba(52, 211, 153, 0.12);
-            --danger: #f87171;
-            --danger-soft: rgba(248, 113, 113, 0.12);
-            --shadow: 0 1px 3px rgba(0,0,0,0.4);
-            --shadow-lg: 0 8px 32px rgba(0,0,0,0.5);
-        }
-
-        [data-theme="light"] {
-            --bg-primary: #f5f5f0;
-            --bg-secondary: #eaeae5;
-            --bg-card: rgba(255, 255, 255, 0.7);
-            --bg-card-hover: rgba(255, 255, 255, 0.9);
-            --bg-input: rgba(0, 0, 0, 0.05);
-            --border: rgba(0, 0, 0, 0.08);
-            --border-hover: rgba(0, 0, 0, 0.2);
-            --text-primary: #1a1a2e;
-            --text-secondary: #6b6b80;
-            --text-muted: #9b9baa;
-            --accent: #6c63ff;
-            --accent-soft: rgba(108, 99, 255, 0.1);
-            --accent-glow: rgba(108, 99, 255, 0.2);
-            --success: #059669;
-            --success-soft: rgba(5, 150, 105, 0.1);
-            --danger: #dc2626;
-            --danger-soft: rgba(220, 38, 38, 0.08);
-            --shadow: 0 1px 3px rgba(0,0,0,0.1);
-            --shadow-lg: 0 8px 32px rgba(0,0,0,0.15);
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        html, body {
-            height: 100%;
-            overflow: hidden;
-        }
-
-        body {
-            font-family: var(--font-main);
-            background: var(--bg-primary);
-            color: var(--text-primary);
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            transition: background var(--transition), color var(--transition);
-        }
-
-        .container {
-            max-width: 1600px;
-            width: 100%;
-            margin: 0 auto;
-            padding: 14px 32px;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-        }
-
-        /* ── Header ── */
-        .header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 12px;
-            flex-wrap: wrap;
-            gap: 10px;
-            flex-shrink: 0;
-        }
-
-        .greeting h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.5px; margin-bottom: 2px; }
-        .greeting h1 span { color: var(--accent); }
-        .greeting p { color: var(--text-secondary); font-size: 0.95rem; font-weight: 300; }
-
-        .header-actions { display: flex; gap: 8px; align-items: center; }
-
-        .theme-toggle {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            padding: 8px 12px;
-            cursor: pointer;
-            font-size: 1.1rem;
-            transition: all 0.2s;
-        }
-        .theme-toggle:hover { border-color: var(--border-hover); background: var(--bg-card-hover); }
-
-        .btn-header {
-            background: none;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            padding: 8px 14px;
-            color: var(--text-secondary);
-            text-decoration: none;
-            font-size: 0.85rem;
-            font-family: var(--font-main);
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .btn-header:hover { border-color: var(--border-hover); color: var(--text-primary); }
-
-        /* ── Main layout (grid + sidebar) ── */
-        .main-layout {
-            display: flex;
-            gap: 14px;
-            flex: 1;
-            min-height: 0;
-        }
-
-        /* ── Grid ── */
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            grid-template-rows: 1fr 1fr;
-            gap: 14px;
-            flex: 1;
-            min-width: 0;
-        }
-
-        .grid .card {
-            display: flex;
-            flex-direction: column;
-        }
-
-        /* ── Right sidebar ── */
-        .right-sidebar {
-            width: 320px;
-            flex-shrink: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }
-
-        .right-sidebar .card {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-        }
-
-        .right-sidebar .reminders-card .reminder-list {
-            max-height: none;
-            flex: 1;
-            overflow-y: auto;
-        }
-
-        /* ── Card base ── */
-        .card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            padding: 18px;
-            transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
-            position: relative;
-            overflow: hidden;
-        }
-        .card:hover { border-color: var(--border-hover); background: var(--bg-card-hover); }
-
-        .card.sortable-ghost { opacity: 0.4; }
-        .card.sortable-chosen { box-shadow: 0 0 0 2px var(--accent); cursor: grabbing; }
-
-        .card-drag-handle {
-            position: absolute;
-            top: 12px;
-            right: 12px;
-            cursor: grab;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            opacity: 0;
-            transition: opacity 0.2s;
-            padding: 4px;
-            border-radius: 6px;
-        }
-        .card:hover .card-drag-handle { opacity: 1; }
-        .card-drag-handle:hover { color: var(--accent); }
-
-        .card-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-        }
-
-        .card-title {
-            font-size: 0.78rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1.2px;
-            color: var(--text-secondary);
-        }
-
-        /* Inputs & buttons */
-        input[type="text"], input[type="time"], select {
-            background: var(--bg-input);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            padding: 10px 14px;
-            color: var(--text-primary);
-            font-family: var(--font-main);
-            font-size: 0.9rem;
-            outline: none;
-            transition: border-color 0.2s;
-            width: 100%;
-            color-scheme: dark;
-        }
-        [data-theme="light"] input[type="text"],
-        [data-theme="light"] input[type="time"],
-        [data-theme="light"] select { color-scheme: light; }
-        input[type="text"]:focus, input[type="time"]:focus, select:focus { border-color: var(--accent); }
-        select option {
-            background: var(--bg-secondary);
-            color: var(--text-primary);
-        }
-
-        button {
-            background: var(--accent);
-            color: white;
-            border: none;
-            border-radius: var(--radius-sm);
-            padding: 10px 18px;
-            cursor: pointer;
-            font-family: var(--font-main);
-            font-size: 0.9rem;
-            font-weight: 500;
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-        button:hover { opacity: 0.85; transform: translateY(-1px); }
-        button:active { transform: translateY(0); }
-
-        .btn-small {
-            padding: 7px 12px;
-            font-size: 0.82rem;
-        }
-
-        .btn-danger {
-            background: var(--danger-soft);
-            color: var(--danger);
-            border: 1px solid transparent;
-        }
-        .btn-danger:hover { background: var(--danger); color: white; }
-
-        /* ── Clock card ── */
-        .clock-card { grid-column: span 1; }
-        .clock-time { font-family: var(--font-mono); font-size: 2.6rem; font-weight: 500; letter-spacing: -2px; line-height: 1; }
-        .clock-seconds { font-size: 1.6rem; color: var(--text-secondary); }
-        .clock-date { font-size: 0.9rem; color: var(--text-secondary); margin-top: 8px; font-weight: 300; }
-        .clock-secondary-time { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 400; color: var(--text-secondary); }
-        .clock-secondary-label { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; text-align: right; }
-        .clock-settings-panel {
-            display: none; margin-top: 14px; padding-top: 14px;
-            border-top: 1px solid var(--border);
-        }
-        .clock-settings-panel.open { display: block; }
-        .clock-settings-row {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;
-        }
-        .clock-settings-row label { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 3px; display: block; text-transform: uppercase; letter-spacing: 0.8px; }
-        .clock-settings-panel .save-btn { width: 100%; margin-top: 4px; }
-
-        .calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-        .calendar-month { font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
-        .calendar-nav { background: none; color: var(--text-secondary); border: none; padding: 4px 8px; font-size: 1rem; cursor: pointer; border-radius: 6px; transition: all 0.2s; }
-        .calendar-nav:hover { background: var(--bg-input); color: var(--text-primary); transform: none; }
-        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
-        .calendar-day { text-align: center; font-size: 0.7rem; padding: 2px 2px; border-radius: 6px; color: var(--text-secondary); cursor: pointer; position: relative; }
-        .calendar-day:not(.empty):hover { background: var(--bg-input); color: var(--text-primary); }
-        .calendar-day.today { background: var(--accent); color: white; font-weight: 600; }
-        .calendar-day.today:hover { background: var(--accent); }
-        .calendar-day.has-note::after { content: ''; position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
-        .calendar-day.today.has-note::after { background: white; }
-        .calendar-day.empty { color: transparent; pointer-events: none; }
-        .calendar-day-name { text-align: center; font-size: 0.65rem; font-weight: 600; color: var(--text-muted); padding: 4px 2px; }
-        .cal-note-panel { background: var(--bg-input); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 12px; display: none; flex-direction: column; gap: 8px; }
-        .cal-note-panel.open { display: flex; }
-        .cal-note-panel .cal-note-label { font-size: 0.75rem; font-weight: 600; color: var(--accent); }
-        .cal-note-panel textarea { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); font-size: 0.8rem; resize: none; padding: 8px 10px; outline: none; font-family: var(--font-main); line-height: 1.5; }
-        .cal-note-panel textarea:focus { border-color: var(--accent); }
-        .cal-note-panel .cal-note-actions { display: flex; gap: 6px; justify-content: flex-end; }
-        .cal-note-panel .cal-note-actions button { font-size: 0.75rem; padding: 4px 12px; border-radius: 6px; border: none; cursor: pointer; font-family: var(--font-main); }
-        .cal-note-save { background: var(--accent); color: white; }
-        .cal-note-save:hover { opacity: 0.85; }
-        .cal-note-delete { background: var(--danger-soft); color: var(--danger); }
-        .cal-note-delete:hover { background: var(--danger); color: white; }
-        .cal-note-close { background: var(--bg-input); color: var(--text-secondary); border: 1px solid var(--border) !important; }
-
-        /* ── Weather card ── */
-        .weather-card { grid-column: span 1; }
-        .weather-main { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
-        .weather-icon { font-size: 2.8rem; line-height: 1; }
-        .weather-temp { font-family: var(--font-mono); font-size: 2.4rem; font-weight: 500; }
-        .weather-desc { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 16px; }
-        .weather-details { display: flex; gap: 16px; flex-wrap: wrap; }
-        .weather-detail { font-size: 0.82rem; color: var(--text-secondary); }
-        .weather-detail strong { color: var(--text-primary); }
-        .city-input-row { display: flex; gap: 8px; margin-top: 16px; }
-        .city-input-row input { flex: 1; }
-        .city-input-row button { flex-shrink: 0; }
-        .weather-anim { position: relative; height: 120px; margin-top: 14px; }
-
-        @keyframes wxSunSpin     { to { transform: rotate(360deg); } }
-        @keyframes wxSunSpinRev  { to { transform: rotate(-360deg); } }
-        @keyframes wxSunPulse    { 0%,100% { opacity:.65; transform:scale(1); } 50% { opacity:1; transform:scale(1.1); } }
-        @keyframes wxSunGlow     { 0%,100% { opacity:.25; } 50% { opacity:.5; } }
-        @keyframes wxRainFall    { 0% { transform:translateY(-20px); opacity:0; } 10% { opacity:.9; } 100% { transform:translateY(100px); opacity:0; } }
-        @keyframes wxSnowDrift   { 0% { transform:translateY(-14px) rotate(0deg); opacity:0; } 12% { opacity:.9; } 100% { transform:translateY(100px) rotate(180deg); opacity:0; } }
-        @keyframes wxFlash       { 0%,82%,100% { opacity:0; } 85%,90% { opacity:1; } }
-        @keyframes wxFloat1      { 0%,100% { transform:translateX(0); }  50% { transform:translateX(10px); } }
-        @keyframes wxFloat2      { 0%,100% { transform:translateX(0); }  50% { transform:translateX(-10px); } }
-        @keyframes wxFloat3      { 0%,100% { transform:translateY(0); }  50% { transform:translateY(-7px); } }
-        @keyframes wxRipple      { 0% { transform:scale(0); opacity:.6; } 100% { transform:scale(1); opacity:0; } }
-        @keyframes wxStormFlash  { 0%,80%,100% { opacity:0; } 83%,88% { opacity:.06; } }
-        @keyframes wxCloudRay    { 0%,100% { opacity:0; } 50% { opacity:.045; } }
-        @keyframes wxStarTwinkle { 0%,100% { opacity:.2; transform:scale(.8); } 50% { opacity:.9; transform:scale(1.15); } }
-
-        /* ── Card entrance ── */
-        .card-enter { animation: cardEnter .6s cubic-bezier(.34,1.3,.64,1) var(--enter-delay,0s) both; }
-        @keyframes cardEnter { from { opacity:0; transform:translateY(22px) scale(.97); } to { opacity:1; transform:none; } }
-
-        /* ── Background orbs ── */
-        .bg-orbs { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
-        .bg-orbs::before, .bg-orbs::after { content:''; position:absolute; border-radius:50%; filter:blur(90px); }
-        .bg-orbs::before { width:500px; height:500px; background:var(--accent); opacity:.035; top:-160px; left:-140px; animation:orbDrift 22s ease-in-out infinite alternate; }
-        .bg-orbs::after  { width:380px; height:380px; background:var(--success); opacity:.03; bottom:-120px; right:-100px; animation:orbDrift 18s ease-in-out 9s infinite alternate-reverse; }
-        [data-theme="light"] .bg-orbs { display:none; }
-        @keyframes orbDrift { 0% { transform:translate(0,0); } 100% { transform:translate(50px,35px); } }
-
-        /* ── Pomodoro anim ── */
-        .pomo-anim { height: 0; margin: 0; }
-        @keyframes ringGlowPulse      { 0%,100%{opacity:.18;stroke-width:12} 50%{opacity:.45;stroke-width:20} }
-        @keyframes ringGlowPulseBreak { 0%,100%{opacity:.18;stroke-width:12} 50%{opacity:.45;stroke-width:20} }
-        @keyframes ringSpinDash       { to { stroke-dashoffset: -213.6; } }
-        .pomodoro-ring-glow { fill:none; stroke:var(--accent); stroke-width:14; transform:rotate(-90deg); transform-origin:center; opacity:0; transition:opacity .4s; }
-        .pomodoro-ring-glow.running       { opacity:1; animation:ringGlowPulse      2s ease-in-out infinite; }
-        .pomodoro-ring-glow.running.break { stroke:var(--success); animation:ringGlowPulseBreak 2s ease-in-out infinite; }
-        .pomodoro-ring-spin { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linecap:round; stroke-dasharray:48 166; transform:rotate(-90deg); transform-origin:center; opacity:0; transition:opacity .4s; }
-        .pomodoro-ring-spin.running       { opacity:.7; animation:ringSpinDash 1.6s linear infinite; }
-        .pomodoro-ring-spin.running.break { stroke:var(--success); }
-
-        /* ── EUR Chart ── */
-        .rates-chart { margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
-        .rates-chart-lbl { font-size:0.68rem; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); margin-bottom:4px; }
-        @keyframes eurDraw { to { stroke-dashoffset: 0; } }
-
-        /* ── Rates chart ── */
-        .rates-chart { margin-top:10px; padding-top:10px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:7px; }
-        .rates-chart-lbl { font-size:0.68rem; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); margin-bottom:2px; }
-
-        /* ── Clock scene ── */
-        .clock-scene { height: 44px; margin: 10px 0 6px; border-radius: 10px; overflow: hidden; position: relative; }
-
-        /* ── Todo all-done ── */
-        .todo-celebrate { padding: 4px 0 2px; overflow: hidden; }
-        @keyframes tdStar { 0%{transform:translate(0,0) scale(1);opacity:1} 100%{transform:translate(var(--dx),var(--dy)) scale(0.1);opacity:0} }
-
-        /* ── Rate arrows ── */
-        .rate-arrow { display:inline-block; font-size:0.62rem; margin-left:3px; vertical-align:middle; }
-        .rate-arrow.up   { color:var(--success); animation:rateFlash 1.4s ease-out; }
-        .rate-arrow.down { color:var(--danger);  animation:rateFlash 1.4s ease-out; }
-        @keyframes rateFlash { 0%,100%{opacity:1} 40%,60%{opacity:0.1} }
-
-        /* ── Bell swing ── */
-        @keyframes bellSwing { 0%,100%{transform:rotate(0)} 18%{transform:rotate(16deg)} 36%{transform:rotate(-13deg)} 52%{transform:rotate(9deg)} 66%{transform:rotate(-5deg)} 80%{transform:rotate(3deg)} }
-
-        /* ── Bookmarks card ── */
-        .bookmarks-card { grid-column: span 1; }
-        .bookmarks-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; flex: 1; overflow-y: auto; min-height: 0; }
-        .bookmarks-grid::-webkit-scrollbar { width: 4px; }
-        .bookmarks-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-        .bookmark-item {
-            display: flex; align-items: center; gap: 12px;
-            padding: 10px 12px; border-radius: var(--radius-sm);
-            background: var(--bg-input); border: 1px solid transparent;
-            text-decoration: none; color: var(--text-primary);
-            transition: all 0.2s; position: relative;
-        }
-        .bookmark-item:hover { border-color: var(--border-hover); background: var(--bg-card-hover); }
-        .bookmark-icon { font-size: 1.2rem; flex-shrink: 0; }
-        .bookmark-name { font-size: 0.88rem; font-weight: 500; }
-        .bookmark-url { font-size: 0.72rem; color: var(--text-muted); }
-        .bookmark-delete { background: none; color: var(--text-muted); border: none; padding: 4px; margin-left: auto; font-size: 0.8rem; border-radius: 4px; opacity: 0; transition: all 0.2s; flex-shrink: 0; }
-        .bookmark-item:hover .bookmark-delete { opacity: 1; }
-        .bookmark-delete:hover { background: var(--danger-soft); color: var(--danger); transform: none; }
-        .add-bookmark-form { display: grid; grid-template-columns: 60px 1fr 1fr; gap: 8px; align-items: center; }
-        .add-bookmark-form button { grid-column: span 3; }
-
-        /* ── Todo card ── */
-        .todo-card { grid-column: span 1; }
-        .todo-count { font-size: 0.78rem; color: var(--text-muted); font-family: var(--font-mono); }
-        .todo-input-row { display: flex; gap: 8px; margin-bottom: 16px; }
-        .todo-input-row input { flex: 1; }
-        .todo-list { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto; min-height: 0; }
-        .todo-list::-webkit-scrollbar { width: 4px; }
-        .todo-list::-webkit-scrollbar-track { background: transparent; }
-        .todo-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-        .todo-item {
-            display: flex; align-items: center; gap: 12px;
-            padding: 10px 12px; border-radius: var(--radius-sm);
-            background: var(--bg-input); cursor: pointer;
-            transition: border-color 0.2s, background 0.2s; border: 1px solid transparent;
-        }
-        .todo-item:hover { border-color: var(--border-hover); }
-        .todo-item.done .todo-text { text-decoration: line-through; color: var(--text-muted); }
-        .todo-checkbox {
-            width: 18px; height: 18px; border: 2px solid var(--border);
-            border-radius: 5px; flex-shrink: 0; transition: background .2s, border-color .2s;
-        }
-        .todo-item.done .todo-checkbox { background: var(--success); border-color: var(--success); }
-        @keyframes todoCheck   { 0%{transform:scale(1) translateX(0)} 40%{transform:scale(1.04) translateX(6px)} 70%{transform:scale(.97)} 100%{transform:scale(1) translateX(0)} }
-        @keyframes todoUncheck { 0%{transform:scale(1) translateX(0)} 40%{transform:scale(1.02) translateX(-5px)} 100%{transform:scale(1) translateX(0)} }
-        @keyframes todoCbPop   { 0%{transform:scale(1)} 45%{transform:scale(1.45)} 75%{transform:scale(.9)} 100%{transform:scale(1)} }
-        .todo-item.anim-check   { animation: todoCheck   .3s cubic-bezier(.34,1.4,.64,1) forwards; }
-        .todo-item.anim-uncheck { animation: todoUncheck .25s ease-out forwards; }
-        .todo-item.anim-check   .todo-checkbox { animation: todoCbPop .3s cubic-bezier(.34,1.4,.64,1) forwards; }
-        .todo-text { font-size: 0.9rem; flex: 1; }
-        .todo-delete { background: none; color: var(--text-muted); border: none; padding: 4px; font-size: 0.8rem; border-radius: 4px; opacity: 0; transition: all 0.2s; }
-        .todo-item:hover .todo-delete { opacity: 1; }
-        .todo-delete:hover { background: var(--danger-soft); color: var(--danger); transform: none; }
-        .todo-empty { font-size: 0.85rem; color: var(--text-muted); text-align: center; padding: 16px; }
-        .todo-item.priority-high   { border-left: 3px solid #f87171; }
-        .todo-item.priority-medium { border-left: 3px solid #fbbf24; }
-        .todo-item.priority-low    { border-left: 3px solid #34d399; }
-        .todo-priority-btn {
-            width: 34px; height: 34px; padding: 0; flex-shrink: 0;
-            background: var(--bg-input); border: 1px solid var(--border);
-            border-radius: 8px; font-size: 1rem; line-height: 1;
-            display: flex; align-items: center; justify-content: center;
-            transition: all 0.2s; color: var(--text-muted);
-        }
-        .todo-priority-btn:hover { border-color: var(--border-hover); transform: none; opacity: 1; }
-        .todo-priority-btn.p-high   { color: #f87171; border-color: rgba(248,113,113,0.35); background: rgba(248,113,113,0.08); }
-        .todo-priority-btn.p-medium { color: #fbbf24; border-color: rgba(251,191,36,0.35);  background: rgba(251,191,36,0.08); }
-        .todo-priority-btn.p-low    { color: #34d399; border-color: rgba(52,211,153,0.35);  background: rgba(52,211,153,0.08); }
-
-        /* ── Notes card ── */
-        .notes-card { grid-column: span 1; }
-        .notes-textarea {
-            width: 100%; resize: none;
-            background: var(--bg-input); border: 1px solid var(--border);
-            border-radius: var(--radius-sm); padding: 12px;
-            color: var(--text-primary); font-family: var(--font-main);
-            font-size: 0.9rem; line-height: 1.6; outline: none;
-            transition: border-color 0.2s; flex: 1; min-height: 0;
-        }
-        .notes-textarea:focus { border-color: var(--accent); }
-        .notes-status { font-size: 0.75rem; color: var(--text-muted); margin-top: 8px; transition: all 0.3s; }
-        .notes-status.saved { color: var(--success); }
-
-        /* ── Pomodoro card ── */
-        .pomodoro-card { grid-column: span 1; }
-        .pomodoro-ring { position: relative; width: 80px; height: 80px; margin: 0 auto 16px; }
-        .pomodoro-ring-bg { fill: none; stroke: var(--bg-input); stroke-width: 6; }
-        .pomodoro-ring-fill { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset 0.5s; }
-        .pomodoro-ring-fill.break { stroke: var(--success); }
-        .pomodoro-time { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 1rem; font-weight: 500; }
-        .pomodoro-label { text-align: center; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 16px; }
-        .pomodoro-btns { display: flex; gap: 8px; justify-content: center; }
-        .pomodoro-btn { flex: 1; max-width: 120px; }
-        .pomodoro-btn.reset { background: var(--bg-input); color: var(--text-secondary); border: 1px solid var(--border); }
-        .pomodoro-btn.reset:hover { background: var(--bg-card-hover); color: var(--text-primary); }
-        .pomodoro-stats {
-            display: flex; gap: 8px; margin-top: 14px;
-        }
-        .pomodoro-stats + .pomodoro-stats { margin-top: 8px; }
-        .pomo-stat {
-            flex: 1; background: var(--bg-input); border-radius: var(--radius-sm);
-            padding: 8px 10px; text-align: center;
-        }
-        .pomo-stat-val { font-family: var(--font-mono); font-size: 1rem; font-weight: 600; color: var(--accent); }
-        .pomo-stat-val.weekly { color: var(--success); }
-        .pomo-stat-lbl { font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.8px; }
-
-        /* ── Reminders card ── */
-        .reminder-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; max-height: 200px; overflow-y: auto; }
-        .reminder-list::-webkit-scrollbar { width: 4px; }
-        .reminder-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-        .reminder-item {
-            display: flex; align-items: center; gap: 10px;
-            padding: 10px 12px; border-radius: var(--radius-sm);
-            background: var(--bg-input); border: 1px solid transparent;
-            transition: all 0.2s;
-        }
-        .reminder-item.inactive { opacity: 0.5; }
-        .reminder-item:hover { border-color: var(--border-hover); }
-        .reminder-time {
-            font-family: var(--font-mono); font-size: 1rem; font-weight: 600;
-            color: var(--accent); flex-shrink: 0; min-width: 48px;
-        }
-        .reminder-title { font-size: 0.88rem; flex: 1; }
-        .reminder-repeat { font-size: 0.7rem; color: var(--text-muted); flex-shrink: 0; }
-        .reminder-actions { display: flex; gap: 4px; flex-shrink: 0; }
-        .reminder-btn {
-            background: none; border: none; padding: 3px 6px;
-            font-size: 0.8rem; border-radius: 4px;
-            color: var(--text-muted); opacity: 0; transition: all 0.2s;
-        }
-        .reminder-item:hover .reminder-btn { opacity: 1; }
-        .reminder-btn:hover { background: var(--bg-card-hover); color: var(--text-primary); transform: none; }
-        .reminder-btn.del:hover { background: var(--danger-soft); color: var(--danger); }
-        .reminder-empty { font-size: 0.85rem; color: var(--text-muted); text-align: center; padding: 16px; }
-        .add-reminder-form { display: grid; gap: 8px; }
-        .add-reminder-form .row { display: flex; gap: 8px; }
-        .add-reminder-form .row input,
-        .add-reminder-form .row select { flex: 1; }
-        .reminder-firing {
-            animation: reminderPulse 0.5s ease-in-out 6;
-            border-color: var(--accent) !important;
-        }
-        @keyframes reminderPulse {
-            0%,100% { box-shadow: none; }
-            50% { box-shadow: 0 0 16px var(--accent-glow); }
-        }
-
-
-        /* ── Spotify widget ── */
-        .spotify-widget {
-            display: flex; align-items: center; gap: 12px;
-            background: var(--bg-card); border: 1px solid var(--border);
-            border-radius: var(--radius-sm); padding: 10px 14px;
-            min-width: 200px;
-        }
-        .spotify-art { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; }
-        .spotify-info { flex: 1; min-width: 0; }
-        .spotify-title { font-size: 0.88rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .spotify-artist { font-size: 0.75rem; color: var(--text-secondary); }
-        .spotify-progress { height: 3px; background: var(--bg-input); border-radius: 2px; margin-top: 6px; }
-        .spotify-progress-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width 1s linear; }
-        .spotify-btn {
-            display: inline-block; padding: 7px 14px;
-            background: var(--accent-soft); color: var(--accent);
-            border: 1px solid var(--accent); border-radius: var(--radius-sm);
-            text-decoration: none; font-size: 0.82rem; font-family: var(--font-main);
-            transition: all 0.2s; cursor: pointer;
-        }
-        .spotify-btn:hover { background: var(--accent); color: white; }
-
-        /* ── Rates widget ── */
-        .rates-widget { display: flex; flex-direction: column; gap: 6px; }
-        .rates-title { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-secondary); margin-bottom: 4px; }
-        .rate-item {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 8px 10px; border-radius: var(--radius-sm);
-            background: var(--bg-input); border: 1px solid transparent;
-            transition: border-color 0.2s;
-        }
-        .rate-item:hover { border-color: var(--border-hover); }
-        .rate-label { font-size: 0.82rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
-        .rate-value { font-family: var(--font-mono); font-size: 0.88rem; font-weight: 500; color: var(--text-primary); }
-        .rates-updated { font-size: 0.68rem; color: var(--text-muted); text-align: right; margin-top: 4px; }
-
-        /* ── Toast ── */
-        #toast-container {
-            position: fixed; bottom: 24px; right: 24px;
-            display: flex; flex-direction: column; gap: 8px;
-            z-index: 9999; pointer-events: none;
-        }
-        .toast {
-            padding: 12px 18px; border-radius: var(--radius-sm);
-            font-size: 0.88rem; font-family: var(--font-main);
-            border: 1px solid;
-            animation: toastIn 0.3s ease, toastOut 0.3s ease 2.7s forwards;
-            pointer-events: auto;
-            max-width: 320px;
-        }
-        .toast.error { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
-        .toast.success { background: var(--success-soft); color: var(--success); border-color: var(--success); }
-        .toast.info { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-        @keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateX(20px); } }
-
-        /* ── Responsive / Mobile ── */
-        @media (max-width: 1280px) {
-            .right-sidebar { width: 280px; }
-        }
-
-        @media (max-width: 1024px) {
-            html, body { height: auto; overflow: auto; }
-            .container { flex: unset; }
-            .main-layout { flex-direction: column; flex: unset; }
-            .grid { grid-template-rows: unset; grid-template-columns: repeat(2, 1fr); }
-            .right-sidebar { width: 100%; flex-direction: row; }
-            .right-sidebar .card { flex: 1; }
-            .notes-textarea { min-height: 120px; flex: unset; }
-            .todo-list { flex: unset; max-height: 220px; }
-            .bookmarks-grid { flex: unset; max-height: 200px; }
-        }
-
-        @media (max-width: 640px) {
-            .container { padding: 16px 12px; }
-            .grid { grid-template-columns: 1fr; gap: 12px; }
-            .right-sidebar { flex-direction: column; }
-            .header { margin-bottom: 20px; }
-            .greeting h1 { font-size: 1.8rem; }
-            .greeting p { font-size: 0.9rem; }
-            .clock-time { font-size: 2.4rem; }
-            .spotify-widget { min-width: unset; }
-            .add-bookmark-form { grid-template-columns: 50px 1fr; }
-            .add-bookmark-form button { grid-column: span 2; }
-            .card { padding: 16px; }
-            .weather-details { gap: 10px; }
-            .pomodoro-btns { gap: 6px; }
-            .header-actions { gap: 6px; }
-        }
-    </style>
 </head>
 <body>
     <div class="bg-orbs" aria-hidden="true"></div>
@@ -734,7 +110,7 @@
                     </div>
                     <button class="btn-small save-btn" onclick="saveClockSettings()">✓ Kaydet</button>
                 </div>
-                <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);">
+                <div class="desk-cal">
                     <div class="calendar-header">
                         <button class="calendar-nav" onclick="changeMonth(-1)">‹</button>
                         <span class="calendar-month" id="calendar-month"></span>
@@ -837,25 +213,35 @@
                     <button class="pomodoro-btn start" id="pomo-start" onclick="pomodoroToggle()">▶ Başlat</button>
                     <button class="pomodoro-btn reset" onclick="pomodoroReset()">↺ Sıfırla</button>
                 </div>
-                <div class="pomodoro-stats">
+                <div class="pomo-summary">
                     <div class="pomo-stat">
-                        <div class="pomo-stat-val" id="pomo-sessions">0</div>
+                        <div class="pomo-stat-val" id="pomo-today">0 · 0 dk</div>
                         <div class="pomo-stat-lbl">Bugün</div>
                     </div>
                     <div class="pomo-stat">
-                        <div class="pomo-stat-val" id="pomo-total-time">0 dk</div>
-                        <div class="pomo-stat-lbl">Bugün Çalışma</div>
+                        <div class="pomo-stat-val weekly" id="pomo-week">0 · 0 dk</div>
+                        <div class="pomo-stat-lbl">Son 7 gün</div>
                     </div>
                 </div>
-                <div class="pomodoro-stats">
-                    <div class="pomo-stat">
-                        <div class="pomo-stat-val weekly" id="pomo-week-sessions">0</div>
-                        <div class="pomo-stat-lbl">Bu Hafta</div>
-                    </div>
-                    <div class="pomo-stat">
-                        <div class="pomo-stat-val weekly" id="pomo-week-time">0 dk</div>
-                        <div class="pomo-stat-lbl">Haftalık Çalışma</div>
-                    </div>
+                <div class="pomo-week" id="pomo-bars" aria-label="Son 7 günün pomodoro seansları"></div>
+            </div>
+
+            <!-- Alışkanlıklar -->
+            <div class="card habits-card" data-card="habits">
+                <span class="card-drag-handle" title="Taşı">⠿</span>
+                <div class="card-header">
+                    <span class="card-title">Alışkanlıklar</span>
+                    <span class="habit-best" id="habit-best"></span>
+                </div>
+                <div class="habit-list" id="habit-list"></div>
+                <div class="habit-heat-wrap">
+                    <div class="habit-heat-lbl"><span>Son 12 hafta</span><span id="habit-heat-total"></span></div>
+                    <div class="habit-heat" id="habit-heat"></div>
+                </div>
+                <div class="add-habit-form">
+                    <input type="text" id="habit-emoji" placeholder="✅" maxlength="4" aria-label="Alışkanlık simgesi" />
+                    <input type="text" id="habit-name" placeholder="Yeni alışkanlık..." aria-label="Alışkanlık adı" onkeydown="if(event.key==='Enter')addHabit()" />
+                    <button class="btn-small" onclick="addHabit()">Ekle</button>
                 </div>
             </div>
 
@@ -958,7 +344,7 @@
             updateClock();
             setInterval(updateClock, 1000);
             updateGreeting();
-            setInterval(updateGreeting, 3600000);
+            setInterval(updateGreeting, 300000);
             renderTodos();
             renderBookmarks();
             renderReminders();
@@ -968,7 +354,15 @@
             calendarNotes = appData.calendar_notes || {};
             renderCalendar();
             updatePomoUI();
+            migrateLocalPomoStats();
             updatePomoStats();
+            renderHabits();
+            // Gece yarısı geçince "bugün" vurgularını tazele
+            let _lastDay = todayKey();
+            setInterval(() => {
+                const k = todayKey();
+                if (k !== _lastDay) { _lastDay = k; renderCalendar(); updatePomoStats(); renderHabits(); }
+            }, 60000);
             applyCardOrder(appData.card_order || []);
             initSortable();
             requestNotifPermission();
@@ -1118,6 +512,9 @@
         // ── Greeting ───────────────────────────────────────────────────────────
         function updateGreeting() {
             const h = new Date().getHours();
+            // Masa lambasının rengi/yönü günün saatine göre (desk.css → data-phase)
+            document.documentElement.dataset.phase =
+                h >= 6 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'evening' : 'night';
             let greeting, sub;
             if (h < 6)       { greeting = 'İyi geceler'; sub = 'Geç saatlere kadar mı çalışıyorsun? 🌙'; }
             else if (h < 12) { greeting = 'Günaydın';    sub = 'Yeni bir gün, yeni fırsatlar ☀️'; }
@@ -1128,108 +525,179 @@
         }
 
         // ── Weather ────────────────────────────────────────────────────────────
-        function renderWeatherAnim(type) {
-            const el = document.getElementById('weather-anim');
-            const V = '0 0 220 120';
+        // Sahneler: sunny, partly, cloudy, foggy, rainy, snowy, stormy × gündüz/gece.
+        // Her sahne gökyüzü gradyanı + tepe silüeti + katmanlı (paralaks) bulutlar.
+        const WX_SKY = {
+            day:   { sunny: ['#4f9fe6', '#bfe1f7'], partly: ['#5d9fd8', '#c6dff0'], cloudy: ['#7f97ad', '#c4d0db'],
+                     foggy: ['#9aa4ad', '#d5d9dd'], rainy: ['#55667a', '#8f9cab'], snowy: ['#93a9bf', '#e1e9f1'], stormy: ['#262a40', '#4b4f69'] },
+            night: { sunny: ['#0b1030', '#2b2456'], partly: ['#0e1332', '#2a2650'], cloudy: ['#141a2e', '#2d3248'],
+                     foggy: ['#1c2130', '#3a3f4e'], rainy: ['#10152a', '#2a2f45'], snowy: ['#18203a', '#3a4462'], stormy: ['#0c0e1e', '#262a40'] },
+        };
 
-            if (type === 'sunny') {
-                const raysLong  = [0,45,90,135,180,225,270,315].map(a => { const c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180); return `<line x1="${(23*c).toFixed(1)}" y1="${(23*s).toFixed(1)}" x2="${(42*c).toFixed(1)}" y2="${(42*s).toFixed(1)}" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" opacity="0.75"/>`; }).join('');
-                const raysShort = [22.5,67.5,112.5,157.5,202.5,247.5,292.5,337.5].map(a => { const c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180); return `<line x1="${(25*c).toFixed(1)}" y1="${(25*s).toFixed(1)}" x2="${(37*c).toFixed(1)}" y2="${(37*s).toFixed(1)}" stroke="#fde68a" stroke-width="2" stroke-linecap="round" opacity="0.55"/>`; }).join('');
-                const sparks    = Array.from({length:8},(_,i)=>{ const a=i*45*Math.PI/180, r=50+(i%3)*6, x=(140+r*Math.cos(a)).toFixed(1), y=(60+r*Math.sin(a)).toFixed(1), sz=(2.2-(i%3)*0.3).toFixed(1), d=(i*0.25).toFixed(1); return `<circle cx="${x}" cy="${y}" r="${sz}" fill="#fde68a" style="animation:wxStarTwinkle ${1.6+i*0.2}s ease-in-out ${d}s infinite"/>`; }).join('');
-                el.innerHTML = `<svg width="100%" height="120" viewBox="${V}" style="overflow:visible">
-                    <defs>
-                        <radialGradient id="wxSG1" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#f59e0b" stop-opacity=".22"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
-                        <radialGradient id="wxSG2" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fde68a" stop-opacity=".35"/><stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/></radialGradient>
-                        <filter id="wxSF"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-                    </defs>
-                    <circle cx="140" cy="60" r="62" fill="url(#wxSG1)" style="animation:wxSunGlow 4s ease-in-out infinite"/>
-                    <circle cx="140" cy="60" r="44" fill="url(#wxSG1)" style="animation:wxSunGlow 3s ease-in-out .8s infinite"/>
-                    <g transform="translate(140,60)"><g style="animation:wxSunSpin 22s linear infinite;transform-origin:0 0">${raysLong}</g></g>
-                    <g transform="translate(140,60)"><g style="animation:wxSunSpinRev 15s linear infinite;transform-origin:0 0">${raysShort}</g></g>
-                    <circle cx="140" cy="60" r="22" fill="url(#wxSG2)" filter="url(#wxSF)" style="animation:wxSunPulse 3s ease-in-out infinite"/>
-                    <circle cx="140" cy="60" r="17" fill="#fbbf24"/>
-                    <circle cx="140" cy="60" r="12" fill="#fde68a"/>
-                    ${sparks}
-                    <g style="animation:wxFloat1 7s ease-in-out infinite;opacity:.7">
-                        <ellipse cx="44" cy="62" rx="30" ry="13" fill="#e2e8f0"/><ellipse cx="22" cy="67" rx="18" ry="12" fill="#e2e8f0"/><ellipse cx="64" cy="67" rx="16" ry="11" fill="#e2e8f0"/>
-                    </g>
-                </svg>`;
-
-            } else if (type === 'rainy') {
-                const drops   = Array.from({length:16},(_,i)=>{ const x=8+i*13, dur=(0.52+(i%5)*0.11).toFixed(2), delay=((i*0.09)%0.9).toFixed(2), len=10+(i%4)*4, op=(0.5+(i%3)*0.17).toFixed(1); return `<line x1="${x}" y1="44" x2="${x-4}" y2="${44+len}" stroke="#93c5fd" stroke-width="1.6" stroke-linecap="round" opacity="${op}" style="animation:wxRainFall ${dur}s linear ${delay}s infinite"/>`; }).join('');
-                const ripples = Array.from({length:5},(_,i)=>{ const x=22+i*44, delay=((i*0.37)%1.5).toFixed(2); return `<ellipse cx="${x}" cy="116" rx="13" ry="4" stroke="#93c5fd" stroke-width="1.2" fill="none" style="transform-box:fill-box;transform-origin:center;animation:wxRipple 1.5s ease-out ${delay}s infinite"/>`; }).join('');
-                el.innerHTML = `<svg width="100%" height="120" viewBox="${V}" style="overflow:visible">
-                    <defs><filter id="wxCF"><feGaussianBlur stdDeviation="2"/></filter></defs>
-                    <g opacity=".25" style="animation:wxFloat3 4.5s ease-in-out .6s infinite"><ellipse cx="112" cy="36" rx="70" ry="24" fill="#1e40af" filter="url(#wxCF)"/></g>
-                    <g style="animation:wxFloat3 4s ease-in-out infinite">
-                        <ellipse cx="110" cy="26" rx="66" ry="21" fill="#64748b"/><ellipse cx="76" cy="33" rx="38" ry="19" fill="#64748b"/><ellipse cx="144" cy="33" rx="34" ry="18" fill="#64748b"/>
-                        <ellipse cx="110" cy="14" rx="44" ry="20" fill="#475569"/><ellipse cx="84" cy="9" rx="30" ry="17" fill="#475569"/><ellipse cx="134" cy="11" rx="26" ry="16" fill="#475569"/>
-                    </g>
-                    ${drops}${ripples}
-                </svg>`;
-
-            } else if (type === 'snowy') {
-                const syms  = ['❄','❅','✳','❆'];
-                const flakes = Array.from({length:14},(_,i)=>{ const x=10+i*15, sz=7+(i%4)*4, dur=(1.2+(i%5)*0.32).toFixed(1), delay=((i*0.17)%1.5).toFixed(2), sym=syms[i%syms.length]; return `<text x="${x}" y="34" font-size="${sz}" fill="#bfdbfe" text-anchor="middle" style="animation:wxSnowDrift ${dur}s ease-in ${delay}s infinite">${sym}</text>`; }).join('');
-                el.innerHTML = `<svg width="100%" height="120" viewBox="${V}" style="overflow:visible">
-                    <defs><radialGradient id="wxSNG" cx="50%" cy="0%" r="70%"><stop offset="0%" stop-color="#bfdbfe" stop-opacity=".14"/><stop offset="100%" stop-color="#bfdbfe" stop-opacity="0"/></radialGradient></defs>
-                    <rect width="220" height="120" fill="url(#wxSNG)" rx="10"/>
-                    <g style="animation:wxFloat2 5.5s ease-in-out infinite">
-                        <ellipse cx="110" cy="24" rx="60" ry="21" fill="#94a3b8"/><ellipse cx="80" cy="31" rx="36" ry="18" fill="#94a3b8"/><ellipse cx="140" cy="31" rx="32" ry="17" fill="#94a3b8"/>
-                        <ellipse cx="110" cy="13" rx="40" ry="18" fill="#cbd5e1"/><ellipse cx="88" cy="8" rx="28" ry="16" fill="#cbd5e1"/>
-                    </g>
-                    ${flakes}
-                    <ellipse cx="110" cy="122" rx="95" ry="9" fill="#e2e8f0" opacity=".14"/>
-                </svg>`;
-
-            } else if (type === 'stormy') {
-                const drops = Array.from({length:18},(_,i)=>{ const x=6+i*12, dur=(0.38+(i%4)*0.08).toFixed(2), delay=((i*0.055)%0.5).toFixed(2); return `<line x1="${x}" y1="40" x2="${x-5}" y2="${40+13}" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" opacity="0.6" style="animation:wxRainFall ${dur}s linear ${delay}s infinite"/>`; }).join('');
-                el.innerHTML = `<svg width="100%" height="120" viewBox="${V}" style="overflow:visible">
-                    <defs>
-                        <filter id="wxLF"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-                        <radialGradient id="wxLG" cx="52%" cy="60%" r="35%"><stop offset="0%" stop-color="#fde047" stop-opacity=".15"/><stop offset="100%" stop-color="#fde047" stop-opacity="0"/></radialGradient>
-                    </defs>
-                    <rect width="220" height="120" fill="#fde047" opacity="0" rx="10" style="animation:wxStormFlash 3.2s ease-in-out infinite"/>
-                    <g style="animation:wxFloat3 3.5s ease-in-out infinite">
-                        <ellipse cx="110" cy="22" rx="70" ry="23" fill="#334155"/><ellipse cx="72" cy="31" rx="42" ry="21" fill="#334155"/><ellipse cx="148" cy="31" rx="38" ry="20" fill="#334155"/>
-                        <ellipse cx="110" cy="11" rx="48" ry="22" fill="#1e293b"/><ellipse cx="78" cy="5" rx="34" ry="19" fill="#1e293b"/><ellipse cx="138" cy="7" rx="30" ry="17" fill="#1e293b"/>
-                    </g>
-                    <rect width="220" height="120" fill="url(#wxLG)" style="animation:wxFlash 3.2s ease-in-out infinite"/>
-                    <g filter="url(#wxLF)" style="animation:wxFlash 3.2s ease-in-out infinite">
-                        <path d="M120 34 L107 58 L117 57 L103 82" stroke="#fde047" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                        <path d="M120 34 L107 58 L117 57 L103 82" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".65"/>
-                        <path d="M112 48 L126 62 L121 61" stroke="#fde047" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".7"/>
-                    </g>
-                    ${drops}
-                </svg>`;
-
-            } else {
-                el.innerHTML = `<svg width="100%" height="120" viewBox="${V}" style="overflow:visible">
-                    <defs><filter id="wxCBF"><feGaussianBlur stdDeviation="1.5"/></filter></defs>
-                    <g style="animation:wxFloat1 9s ease-in-out infinite;opacity:.38">
-                        <ellipse cx="168" cy="72" rx="52" ry="19" fill="#334155"/><ellipse cx="140" cy="77" rx="32" ry="17" fill="#334155"/><ellipse cx="192" cy="77" rx="28" ry="16" fill="#334155"/>
-                    </g>
-                    <g style="animation:wxFloat2 7s ease-in-out .8s infinite;opacity:.52">
-                        <ellipse cx="52" cy="60" rx="42" ry="17" fill="#475569"/><ellipse cx="26" cy="65" rx="26" ry="15" fill="#475569"/><ellipse cx="76" cy="65" rx="22" ry="14" fill="#475569"/>
-                    </g>
-                    <g style="animation:wxFloat3 5.5s ease-in-out infinite">
-                        <ellipse cx="110" cy="44" rx="68" ry="25" fill="#64748b"/><ellipse cx="70" cy="53" rx="40" ry="22" fill="#64748b"/><ellipse cx="150" cy="53" rx="36" ry="20" fill="#64748b"/>
-                        <ellipse cx="110" cy="30" rx="46" ry="23" fill="#94a3b8"/><ellipse cx="82" cy="24" rx="32" ry="20" fill="#94a3b8"/><ellipse cx="136" cy="26" rx="28" ry="18" fill="#94a3b8"/>
-                    </g>
-                    <rect x="98" y="0" width="24" height="120" fill="white" opacity="0" style="animation:wxCloudRay 7s ease-in-out 2s infinite"/>
-                </svg>`;
-            }
+        // Bulut yolu: ~ (3..90, -12..42) kutusunda yumuşak, kabarık bir bulut
+        const CLOUD_D = 'M18 42H74A14 14 0 0 0 76 14A20 20 0 0 0 40 8A16 16 0 0 0 14 20A11 11 0 0 0 18 42Z';
+        function wxCloud(x, y, s, shade, anim = '') {
+            const fill = { light: 'url(#wxCl)', mid: 'url(#wxCm)', dark: 'url(#wxCd)' }[shade];
+            return `<g style="${anim}"><g transform="translate(${x} ${y}) scale(${s})">
+                <path d="${CLOUD_D}" fill="${fill}" filter="url(#wxSh)"/>
+                <path d="M20 20A11 11 0 0 1 36 12" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.2" stroke-linecap="round"/>
+            </g></g>`;
         }
 
+        function wxSun(cx, cy, r, spin = true) {
+            const rays = Array.from({ length: 12 }, (_, i) => {
+                const a = i * 30 * Math.PI / 180, r1 = r + 6, r2 = r + (i % 2 ? 11 : 16);
+                return `<line x1="${(r1 * Math.cos(a)).toFixed(1)}" y1="${(r1 * Math.sin(a)).toFixed(1)}" x2="${(r2 * Math.cos(a)).toFixed(1)}" y2="${(r2 * Math.sin(a)).toFixed(1)}"/>`;
+            }).join('');
+            return `<g transform="translate(${cx} ${cy})">
+                <circle r="${r * 3}" fill="url(#wxSunGlow)" style="animation:wxSunGlow 4s ease-in-out infinite"/>
+                <g stroke="#ffd36b" stroke-width="2.6" stroke-linecap="round" opacity=".85" style="${spin ? 'animation:wxSunSpin 40s linear infinite;' : ''}transform-origin:0 0">${rays}</g>
+                <circle r="${r}" fill="url(#wxSunCore)"/>
+            </g>`;
+        }
+
+        function wxMoon(cx, cy, r) {
+            return `<g transform="translate(${cx} ${cy})">
+                <circle r="${r * 2.8}" fill="url(#wxMoonGlow)" style="animation:wxSunGlow 5s ease-in-out infinite"/>
+                <circle r="${r}" fill="#efe9dc" mask="url(#wxMoonMask)"/>
+                <circle cx="${-r * .35}" cy="${-r * .1}" r="${r * .16}" fill="#d6cdbb" opacity=".8"/>
+                <circle cx="${-r * .05}" cy="${r * .45}" r="${r * .1}" fill="#d6cdbb" opacity=".7"/>
+            </g>`;
+        }
+
+        function wxStars(n, maxY) {
+            return Array.from({ length: n }, (_, i) => {
+                const x = (i * 53 + 17) % 236 + 2, y = (i * 29 + 7) % maxY + 3, r = .6 + (i % 3) * .45, d = (i * .37) % 3;
+                return `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" style="animation:wxStarTwinkle ${2 + (i % 4) * .6}s ease-in-out ${d.toFixed(2)}s infinite"/>`;
+            }).join('');
+        }
+
+        function wxRain(n, heavy) {
+            return Array.from({ length: n }, (_, i) => {
+                const x = 14 + (i * 211) % 226, len = heavy ? 12 + (i % 3) * 3 : 8 + (i % 3) * 3;
+                const dur = ((heavy ? .5 : .75) + (i % 5) * .08).toFixed(2), delay = ((i * .13) % 1.1).toFixed(2);
+                return `<line x1="${x}" y1="58" x2="${x - 4}" y2="${58 + len}" stroke="#bcd9ff" stroke-width="${heavy ? 1.8 : 1.4}" stroke-linecap="round" opacity="${(.45 + (i % 3) * .15).toFixed(2)}"
+                    style="animation:wxRainFall ${dur}s linear ${delay}s infinite"/>`;
+            }).join('');
+        }
+
+        function wxSnow(n) {
+            return Array.from({ length: n }, (_, i) => {
+                const x = 10 + (i * 197) % 224, r = 1.4 + (i % 3) * .8;
+                const dur = (3.2 + (i % 5) * .7).toFixed(1), delay = ((i * .41) % 3.5).toFixed(2);
+                return `<circle cx="${x}" cy="52" r="${r.toFixed(1)}" fill="#fff" opacity="${(.7 + (i % 3) * .1).toFixed(2)}"
+                    style="animation:wxSnowFall ${dur}s linear -${delay}s infinite"/>`;
+            }).join('');
+        }
+
+        function wxDefs(type, isDay) {
+            const [top, bottom] = WX_SKY[isDay ? 'day' : 'night'][type];
+            return `<defs>
+                <linearGradient id="wxSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>
+                <linearGradient id="wxCl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9e2ec"/></linearGradient>
+                <linearGradient id="wxCm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d3de"/><stop offset="1" stop-color="#8d9bab"/></linearGradient>
+                <linearGradient id="wxCd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d7486"/><stop offset="1" stop-color="#383d4f"/></linearGradient>
+                <radialGradient id="wxSunCore"><stop offset="0" stop-color="#fff6c9"/><stop offset=".55" stop-color="#ffd35a"/><stop offset="1" stop-color="#f5a623"/></radialGradient>
+                <radialGradient id="wxSunGlow"><stop offset="0" stop-color="#ffe08a" stop-opacity=".55"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
+                <radialGradient id="wxMoonGlow"><stop offset="0" stop-color="#d9d2ff" stop-opacity=".35"/><stop offset="1" stop-color="#d9d2ff" stop-opacity="0"/></radialGradient>
+                <mask id="wxMoonMask"><rect x="-50" y="-50" width="100" height="100" fill="#fff"/><circle cx="7" cy="-6" r="12" fill="#000"/></mask>
+                <filter id="wxSh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000" flood-opacity=".22"/></filter>
+                <filter id="wxBlur"><feGaussianBlur stdDeviation="3"/></filter>
+            </defs>`;
+        }
+
+        function wxHills(type, isDay) {
+            const snow = type === 'snowy';
+            const back = snow ? '#e9eff5' : isDay ? '#3e5a4c' : '#141826';
+            const front = snow ? '#ffffff' : isDay ? '#2f4a3d' : '#0d101b';
+            return `<path d="M0 112 Q40 96 82 106 T164 102 T240 104 V130 H0Z" fill="${back}" opacity="${snow ? .9 : .75}"/>
+                    <path d="M0 120 Q55 106 112 117 T240 114 V130 H0Z" fill="${front}" opacity="${snow ? 1 : .9}"/>`;
+        }
+
+        function renderWeatherAnim(type, isDay = true) {
+            const el = document.getElementById('weather-anim');
+            if (!WX_SKY.day[type]) type = 'cloudy';
+            const drift = (s, d = 0, dir = 1) => `animation:${dir > 0 ? 'wxFloat1' : 'wxFloat2'} ${s}s ease-in-out ${d}s infinite`;
+            let scene = '';
+
+            if (type === 'sunny') {
+                scene = isDay
+                    ? wxSun(168, 44, 17) + wxCloud(18, 52, .55, 'light', drift(11))
+                    : wxStars(26, 80) + wxMoon(170, 40, 15) + wxCloud(20, 60, .5, 'dark', drift(13));
+            } else if (type === 'partly') {
+                scene = (isDay ? wxSun(150, 40, 15) : wxStars(18, 70) + wxMoon(152, 36, 13))
+                    + wxCloud(118, 38, .95, isDay ? 'light' : 'mid', drift(9))
+                    + wxCloud(18, 58, .6, isDay ? 'light' : 'dark', drift(12, 1, -1));
+            } else if (type === 'cloudy') {
+                scene = wxCloud(140, 30, .8, 'mid', drift(14, 0, -1))
+                    + wxCloud(10, 34, .9, isDay ? 'mid' : 'dark', drift(12, 2))
+                    + wxCloud(70, 52, 1.05, isDay ? 'light' : 'mid', drift(9, .5));
+            } else if (type === 'foggy') {
+                const bands = [40, 58, 76, 94].map((y, i) =>
+                    `<rect x="${-40 + (i % 2) * 30}" y="${y}" width="${230 - i * 12}" height="10" rx="5" fill="#fff" opacity="${(.22 + i * .07).toFixed(2)}" filter="url(#wxBlur)" style="${drift(8 + i * 2, i * .7, i % 2 ? -1 : 1)}"/>`
+                ).join('');
+                scene = (isDay ? wxSun(170, 34, 12, false) : wxMoon(170, 32, 11)) + `<g opacity=".9">${bands}</g>`;
+            } else if (type === 'rainy') {
+                scene = wxRain(22, false)
+                    + wxCloud(118, 16, .95, 'dark', drift(10, 0, -1))
+                    + wxCloud(8, 22, 1.1, 'mid', drift(12, 1));
+            } else if (type === 'snowy') {
+                scene = wxSnow(26)
+                    + wxCloud(120, 14, .9, isDay ? 'light' : 'mid', drift(13, 0, -1))
+                    + wxCloud(10, 20, 1.05, isDay ? 'mid' : 'dark', drift(11, 1));
+            } else if (type === 'stormy') {
+                scene = `<rect width="240" height="130" fill="#e8e3ff" opacity="0" style="animation:wxStormFlash 4.2s ease-in-out infinite"/>`
+                    + wxRain(28, true)
+                    + `<g style="animation:wxFlash 4.2s ease-in-out infinite">
+                        <path d="M128 48 L114 74 L125 74 L111 100" fill="none" stroke="#ffe27a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#wxBlur)"/>
+                        <path d="M128 48 L114 74 L125 74 L111 100" fill="none" stroke="#fffbe6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                       </g>`
+                    + wxCloud(120, 12, 1, 'dark', drift(8, 0, -1))
+                    + wxCloud(4, 18, 1.15, 'dark', drift(10, .8));
+            }
+
+            el.className = `weather-anim wx-${type} ${isDay ? 'is-day' : 'is-night'}`;
+            el.innerHTML = `<svg viewBox="0 0 240 130" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Hava durumu sahnesi">
+                ${wxDefs(type, isDay)}
+                <rect width="240" height="130" fill="url(#wxSky)"/>
+                ${scene}
+                ${wxHills(type, isDay)}
+            </svg>`;
+        }
+
+        // Başlıktaki küçük ikon: sahnenin durağan, sade hali
+        function wxIcon(type, isDay) {
+            const sun = `<circle cx="20" cy="18" r="9" fill="#ffc94a"/><g stroke="#ffc94a" stroke-width="2.4" stroke-linecap="round">${
+                [0, 45, 90, 135, 180, 225, 270, 315].map(a => { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); return `<line x1="${(20 + 12 * c).toFixed(1)}" y1="${(18 + 12 * s).toFixed(1)}" x2="${(20 + 16 * c).toFixed(1)}" y2="${(18 + 16 * s).toFixed(1)}"/>`; }).join('')}</g>`;
+            const moon = `<path d="M24 6a12 12 0 1 0 10 18a10 10 0 0 1 -10 -18z" fill="#efe9dc"/>`;
+            const cloud = (fill, y = 0) => `<g transform="translate(6 ${14 + y}) scale(.46)"><path d="${CLOUD_D}" fill="${fill}"/></g>`;
+            const drops = (c) => [14, 24, 34].map(x => `<line x1="${x}" y1="40" x2="${x - 3}" y2="48" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`).join('');
+            const sky = isDay ? sun : moon;
+            const body = {
+                sunny: sky,
+                partly: sky + cloud('#e6ecf2', 6),
+                cloudy: cloud('#aab6c3', -4) + cloud('#e6ecf2', 6),
+                foggy: [26, 34, 42].map((y, i) => `<rect x="${6 + i * 3}" y="${y}" width="${38 - i * 6}" height="4" rx="2" fill="#c9d1d9" opacity="${.9 - i * .15}"/>`).join('') + cloud('#e6ecf2', -8),
+                rainy: cloud('#9aa7b6', 0) + drops('#8ec5ff'),
+                snowy: cloud('#e6ecf2', 0) + [14, 24, 34].map(x => `<circle cx="${x}" cy="45" r="2.4" fill="#fff"/>`).join(''),
+                stormy: cloud('#6d7486', 0) + `<path d="M26 34 L19 46 L25 46 L20 56" fill="none" stroke="#ffd94a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+            }[type] || cloud('#e6ecf2');
+            return `<svg viewBox="0 0 48 58" aria-hidden="true">${body}</svg>`;
+        }
+
+        // WMO kodu → [açıklama, sahne tipi]
         const WMO_MAP = {
-            0:  ['Açık',           '☀️',  'sunny'],
-            1:  ['Az bulutlu',     '🌤️', 'cloudy'], 2: ['Parçalı bulutlu','⛅','cloudy'], 3: ['Kapalı','☁️','cloudy'],
-            45: ['Sisli',          '🌫️', 'cloudy'], 48: ['Sisli','🌫️','cloudy'],
-            51: ['Çisenti',        '🌦️', 'rainy'],  53: ['Çisenti','🌦️','rainy'], 55: ['Çisenti','🌦️','rainy'],
-            61: ['Yağmurlu',       '🌧️', 'rainy'],  63: ['Yağmurlu','🌧️','rainy'], 65: ['Yağmurlu','🌧️','rainy'],
-            71: ['Karlı',          '🌨️', 'snowy'],  73: ['Karlı','🌨️','snowy'], 75: ['Karlı','🌨️','snowy'],
-            80: ['Sağanak',        '🌧️', 'rainy'],  81: ['Sağanak','🌧️','rainy'], 82: ['Sağanak','🌧️','rainy'],
-            95: ['Fırtınalı',      '⛈️', 'stormy'], 96: ['Dolu','⛈️','stormy'], 99: ['Dolu','⛈️','stormy'],
+            0:  ['Açık', 'sunny'],
+            1:  ['Az bulutlu', 'partly'], 2: ['Parçalı bulutlu', 'partly'], 3: ['Kapalı', 'cloudy'],
+            45: ['Sisli', 'foggy'], 48: ['Kırağılı sis', 'foggy'],
+            51: ['Çisenti', 'rainy'], 53: ['Çisenti', 'rainy'], 55: ['Yoğun çisenti', 'rainy'],
+            56: ['Donan çisenti', 'rainy'], 57: ['Donan çisenti', 'rainy'],
+            61: ['Hafif yağmur', 'rainy'], 63: ['Yağmurlu', 'rainy'], 65: ['Şiddetli yağmur', 'rainy'],
+            66: ['Donan yağmur', 'rainy'], 67: ['Donan yağmur', 'rainy'],
+            71: ['Hafif kar', 'snowy'], 73: ['Karlı', 'snowy'], 75: ['Yoğun kar', 'snowy'], 77: ['Kar taneleri', 'snowy'],
+            80: ['Sağanak', 'rainy'], 81: ['Sağanak', 'rainy'], 82: ['Şiddetli sağanak', 'rainy'],
+            85: ['Kar sağanağı', 'snowy'], 86: ['Kar sağanağı', 'snowy'],
+            95: ['Fırtınalı', 'stormy'], 96: ['Dolu', 'stormy'], 99: ['Dolu', 'stormy'],
         };
 
         async function fetchWeather(city) {
@@ -1240,22 +708,23 @@
                 if (!geoData.results || !geoData.results.length) throw new Error('Şehir bulunamadı');
                 const { latitude, longitude, name } = geoData.results[0];
 
-                // Weather
-                const wxRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&wind_speed_unit=kmh`);
+                // Weather (is_day: şehrin kendi gündüz/gece durumu)
+                const wxRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&wind_speed_unit=kmh`);
                 const wxData = await wxRes.json();
                 const cur = wxData.current;
-                const [desc, icon, animType] = WMO_MAP[cur.weather_code] || ['Parçalı bulutlu', '⛅', 'cloudy'];
+                const [desc, type] = WMO_MAP[cur.weather_code] || ['Parçalı bulutlu', 'partly'];
+                const isDay = cur.is_day !== 0;
 
-                document.getElementById('weather-icon').textContent = icon;
+                document.getElementById('weather-icon').innerHTML = wxIcon(type, isDay);
                 document.getElementById('weather-temp').textContent = `${Math.round(cur.temperature_2m)}°C`;
                 document.getElementById('weather-desc').textContent = `${name} — ${desc}`;
                 document.getElementById('weather-humidity').textContent = `${cur.relative_humidity_2m}%`;
                 document.getElementById('weather-wind').textContent = `${Math.round(cur.wind_speed_10m)} km/h`;
                 document.getElementById('weather-feels').textContent = `${Math.round(cur.apparent_temperature)}°C`;
-                renderWeatherAnim(animType);
+                renderWeatherAnim(type, isDay);
             } catch {
                 document.getElementById('weather-desc').textContent = 'Hava bilgisi alınamadı';
-                document.getElementById('weather-icon').textContent = '❌';
+                document.getElementById('weather-icon').textContent = '–';
             }
         }
 
@@ -1269,16 +738,28 @@
 
         // ── Theme ──────────────────────────────────────────────────────────────
         function applyTheme(theme) {
+            if (!THEMES[theme]) theme = 'dark';
             document.documentElement.setAttribute('data-theme', theme);
-            document.getElementById('theme-btn').textContent = theme === 'dark' ? '☀️' : '🌙';
-            localStorage.setItem('dashboard_theme', theme);
+            const btn = document.getElementById('theme-btn');
+            btn.textContent = THEMES[theme].icon;
+            const next = THEMES[THEMES[theme].next];
+            btn.title = `Tema: ${THEMES[theme].name} — tıkla: ${next.name}`;
+            btn.setAttribute('aria-label', btn.title);
+            try { localStorage.setItem('dashboard_theme', theme); } catch {}
         }
 
+        // Gece → Mor gece → Gündüz → Gece
+        const THEMES = {
+            dark:   { name: 'Gece',     icon: '🌙', next: 'purple' },
+            purple: { name: 'Mor gece', icon: '🔮', next: 'light' },
+            light:  { name: 'Gündüz',   icon: '☀️', next: 'dark' },
+        };
+
         async function toggleTheme() {
-            const newTheme = appData.theme === 'dark' ? 'light' : 'dark';
+            const newTheme = (THEMES[appData.theme] || THEMES.dark).next;
             appData.theme = newTheme;
             applyTheme(newTheme);
-            fetch('/api/theme', { method: 'POST' }).catch(() => {});
+            fetch('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ theme: newTheme }) }).catch(() => {});
         }
 
         // ── Todos ──────────────────────────────────────────────────────────────
@@ -1305,7 +786,7 @@
                     if (a.done !== b.done) return a.done ? 1 : -1;
                     return (PRIORITY_ORDER[b.priority || 'medium'] || 2) - (PRIORITY_ORDER[a.priority || 'medium'] || 2);
                 });
-                const colors = ['#6c63ff','#34d399','#fbbf24','#f87171','#a78bfa','#60a5fa','#fb923c','#34d399','#e879f9','#38bdf8'];
+                const colors = ['#f0a73c','#86c2a6','#c75a43','#f6d77a','#e3705c','#86c2a6','#f0a73c','#c75a43','#f6d77a','#86c2a6'];
                 const celebrateHTML = allDone ? `<div class="todo-celebrate">
                     <svg width="100%" height="38" viewBox="0 0 200 38">
                         ${Array.from({length:10}, (_,i) => {
@@ -1426,61 +907,53 @@
         let pomoIsBreak = false;
         let pomoEndTime = null;
 
-        function getISOWeek() {
-            const d = new Date();
-            const jan4 = new Date(d.getFullYear(), 0, 4);
-            const week = Math.ceil(((d - jan4) / 86400000 + jan4.getDay() + 1) / 7);
-            return `${d.getFullYear()}-W${String(week).padStart(2, '0')}`;
-        }
-
-        function getPomoStats() {
-            const today = new Date().toISOString().slice(0, 10);
-            const raw = localStorage.getItem('pomo_stats');
-            const data = raw ? JSON.parse(raw) : {};
-            if (data.date !== today) return { date: today, sessions: 0, minutes: 0 };
-            return data;
-        }
-
-        function savePomoStats(stats) {
-            localStorage.setItem('pomo_stats', JSON.stringify(stats));
-        }
-
-        function getPomoWeekStats() {
-            const week = getISOWeek();
-            const raw = localStorage.getItem('pomo_week_stats');
-            const data = raw ? JSON.parse(raw) : {};
-            if (data.week !== week) return { week, sessions: 0, minutes: 0 };
-            return data;
-        }
-
-        function savePomoWeekStats(stats) {
-            localStorage.setItem('pomo_week_stats', JSON.stringify(stats));
-        }
-
+        // İstatistikler artık hesapta: appData.pomo_log = { 'YYYY-MM-DD': { s: seans, m: dakika } }
         function fmtMins(mins) {
             const h = Math.floor(mins / 60), m = mins % 60;
             return h > 0 ? `${h}s ${m}dk` : `${m} dk`;
         }
 
-        function updatePomoStats() {
-            const stats = getPomoStats();
-            document.getElementById('pomo-sessions').textContent = stats.sessions;
-            document.getElementById('pomo-total-time').textContent = fmtMins(stats.minutes);
-            const week = getPomoWeekStats();
-            document.getElementById('pomo-week-sessions').textContent = week.sessions;
-            document.getElementById('pomo-week-time').textContent = fmtMins(week.minutes);
+        function pomoDay(key) {
+            return (appData.pomo_log || {})[key] || { s: 0, m: 0 };
         }
 
-        function recordPomoSession() {
-            const stats = getPomoStats();
-            stats.sessions += 1;
-            stats.minutes += 25;
-            savePomoStats(stats);
-            const week = getPomoWeekStats();
-            week.sessions += 1;
-            week.minutes += 25;
-            savePomoWeekStats(week);
+        function updatePomoStats() {
+            const days = lastNDays(7);
+            const today = pomoDay(days[6]);
+            const week = days.reduce((a, k) => { const d = pomoDay(k); return { s: a.s + d.s, m: a.m + d.m }; }, { s: 0, m: 0 });
+            document.getElementById('pomo-today').textContent = `${today.s} · ${fmtMins(today.m)}`;
+            document.getElementById('pomo-week').textContent = `${week.s} · ${fmtMins(week.m)}`;
+            const max = Math.max(1, ...days.map(k => pomoDay(k).m));
+            const names = ['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
+            document.getElementById('pomo-bars').innerHTML = days.map((k, i) => {
+                const d = pomoDay(k);
+                const pct = Math.round(d.m / max * 100);
+                return `<div class="pomo-bar ${d.m ? 'has' : ''} ${i === 6 ? 'today' : ''}" title="${k}: ${d.s} seans, ${fmtMins(d.m)}">
+                    <i style="height:${Math.max(pct, 4)}%"></i><span>${names[keyToDate(k).getDay()]}</span></div>`;
+            }).join('');
+        }
+
+        function recordPomoSession(sessions = 1, minutes = 25, date = todayKey()) {
+            appData.pomo_log = appData.pomo_log || {};
+            const d = pomoDay(date);
+            appData.pomo_log[date] = { s: d.s + sessions, m: d.m + minutes };
             updatePomoStats();
+            fetch('/api/pomodoro/session', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ date, sessions, minutes })
+            }).then(r => r.ok && r.json()).then(log => { if (log) { appData.pomo_log = log; updatePomoStats(); } }).catch(() => {});
+        }
+
+        // Eski sürüm bugünün istatistiğini tarayıcıda tutuyordu: bir kez hesaba taşı.
+        function migrateLocalPomoStats() {
+            try {
+                const old = JSON.parse(localStorage.getItem('pomo_stats') || 'null');
+                localStorage.removeItem('pomo_stats');
+                localStorage.removeItem('pomo_week_stats');
+                if (old && old.sessions > 0 && old.date && !pomoDay(old.date).s) {
+                    recordPomoSession(old.sessions, old.minutes || old.sessions * 25, old.date);
+                }
+            } catch {}
         }
 
         function updatePomoUI() {
@@ -1609,11 +1082,11 @@
                 list.innerHTML = `<div class="reminder-empty" style="padding:10px 0 4px">
                     <svg width="42" height="46" viewBox="0 0 42 46" style="display:block;margin:0 auto 6px">
                         <g style="animation:bellSwing 3.5s ease-in-out infinite;transform-origin:21px 3px">
-                            <path d="M21 3 C13 3 8 10 8 20 L8 33 L4 37 L38 37 L34 33 L34 20 C34 10 29 3 21 3Z" fill="#6c63ff" opacity="0.78"/>
-                            <rect x="14" y="37" width="14" height="5" rx="2.5" fill="#6c63ff" opacity="0.55"/>
-                            <circle cx="21" cy="43" r="3.5" fill="#6c63ff" opacity="0.45"/>
-                            <path d="M21 3 C19.2 3 17.5 3.8 17.5 5.5 L24.5 5.5 C24.5 3.8 22.8 3 21 3Z" fill="#a78bfa"/>
-                            <ellipse cx="21" cy="20" rx="6" ry="6" fill="#8b5cf6" opacity="0.3"/>
+                            <path d="M21 3 C13 3 8 10 8 20 L8 33 L4 37 L38 37 L34 33 L34 20 C34 10 29 3 21 3Z" style="fill:var(--accent)" opacity="0.85"/>
+                            <rect x="14" y="37" width="14" height="5" rx="2.5" style="fill:var(--accent)" opacity="0.55"/>
+                            <circle cx="21" cy="43" r="3.5" style="fill:var(--brick)" opacity="0.7"/>
+                            <path d="M21 3 C19.2 3 17.5 3.8 17.5 5.5 L24.5 5.5 C24.5 3.8 22.8 3 21 3Z" fill="#fff" opacity="0.35"/>
+                            <ellipse cx="17" cy="18" rx="3" ry="6" fill="#fff" opacity="0.18"/>
                         </g>
                     </svg>
                     <span style="display:block;font-size:0.8rem;color:var(--text-muted)">Henüz hatırlatıcı yok</span>
@@ -1665,7 +1138,7 @@
             const hh = String(now.getHours()).padStart(2, '0');
             const mm = String(now.getMinutes()).padStart(2, '0');
             const currentTime = `${hh}:${mm}`;
-            const todayStr = now.toISOString().slice(0, 10);
+            const todayStr = todayKey();
 
             (appData.reminders || []).forEach(r => {
                 if (!r.active) return;
@@ -1716,8 +1189,115 @@
             } catch {}
         }
 
-        function todayKey() {
-            return new Date().toISOString().slice(0, 10);
+        // Yerel tarih anahtarı. toISOString UTC verir: Türkiye'de 00:00–03:00 arası dünü gösterirdi.
+        function dateKey(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function todayKey() { return dateKey(new Date()); }
+        function keyToDate(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+        function lastNDays(n) {
+            const t = new Date();
+            return Array.from({ length: n }, (_, i) => dateKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - (n - 1 - i))));
+        }
+
+        // ── Habits ─────────────────────────────────────────────────────────────
+        function habitStreak(checks) {
+            // Bugün henüz işaretlenmediyse seri dünden saymaya devam eder (kırılmaz).
+            const t = new Date();
+            let i = checks[todayKey()] ? 0 : 1, n = 0;
+            while (checks[dateKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - i))]) { n++; i++; }
+            return n;
+        }
+
+        function habitBest(checks) {
+            const keys = Object.keys(checks).filter(k => checks[k]).sort();
+            let best = 0, run = 0, prev = null;
+            for (const k of keys) {
+                const d = keyToDate(k);
+                run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1;
+                best = Math.max(best, run); prev = d;
+            }
+            return best;
+        }
+
+        function renderHabits() {
+            const habits = appData.habits || [];
+            const list = document.getElementById('habit-list');
+            const week = lastNDays(7);
+            const names = ['Pz','Pt','Sa','Ça','Pe','Cu','Ct'];
+            if (!habits.length) {
+                list.innerHTML = '<div class="habit-empty">Her gün yapmak istediğin bir şey ekle: su içmek, 10 dk okumak, yürüyüş…</div>';
+            } else {
+                list.innerHTML = habits.map(h => {
+                    const checks = h.checks || {};
+                    const s = habitStreak(checks);
+                    const dots = week.map((k, i) => {
+                        const on = !!checks[k];
+                        const label = `${names[keyToDate(k).getDay()]} ${keyToDate(k).getDate()}`;
+                        return `<button class="habit-dot ${on ? 'on' : ''} ${i === 6 ? 'today' : ''}" onclick="toggleHabit(${h.id}, '${k}')"
+                            title="${label}${on ? ' ✓' : ''}" aria-label="${escapeHtml(h.name)} — ${label}" aria-pressed="${on}">${keyToDate(k).getDate()}</button>`;
+                    }).join('');
+                    return `<div class="habit-row">
+                        <span class="habit-emoji">${escapeHtml(h.emoji || '✅')}</span>
+                        <div><div class="habit-name">${escapeHtml(h.name)}</div>
+                            <div class="habit-streak ${s >= 3 ? 'hot' : ''}">${s ? `🔥 ${s} günlük seri` : 'Seri yok, bugün başla'}</div></div>
+                        <div class="habit-days">${dots}</div>
+                        <button class="habit-del" onclick="deleteHabit(${h.id})" title="Sil" aria-label="${escapeHtml(h.name)} sil">✕</button>
+                    </div>`;
+                }).join('');
+            }
+            const best = Math.max(0, ...habits.map(h => habitBest(h.checks || {})));
+            document.getElementById('habit-best').textContent = best ? `En uzun seri: ${best}` : '';
+            renderHabitHeat(habits);
+        }
+
+        function renderHabitHeat(habits) {
+            // 12 hafta, sütunlar pazartesiden başlar; her kare o gün yapılan alışkanlık oranı.
+            const t = new Date();
+            const dow = (t.getDay() + 6) % 7; // 0 = Pazartesi
+            const start = new Date(t.getFullYear(), t.getMonth(), t.getDate() - dow - 11 * 7);
+            const total = habits.length;
+            let cells = '', doneSum = 0;
+            for (let i = 0; i < 84; i++) {
+                const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+                const k = dateKey(d);
+                if (d > t) { cells += '<i class="future"></i>'; continue; }
+                const done = habits.filter(h => (h.checks || {})[k]).length;
+                doneSum += done;
+                const lvl = !total || !done ? 0 : Math.min(4, Math.ceil(done / total * 4));
+                cells += `<i class="${lvl ? 'l' + lvl : ''} ${k === todayKey() ? 'today' : ''}" title="${d.getDate()}.${d.getMonth() + 1}: ${done}/${total}"></i>`;
+            }
+            document.getElementById('habit-heat').innerHTML = cells;
+            document.getElementById('habit-heat-total').textContent = doneSum ? `${doneSum} işaret` : '';
+        }
+
+        async function addHabit() {
+            const nameEl = document.getElementById('habit-name'), emojiEl = document.getElementById('habit-emoji');
+            const name = nameEl.value.trim();
+            if (!name) return;
+            const emoji = emojiEl.value.trim() || '✅';
+            nameEl.value = ''; emojiEl.value = '';
+            const habits = await apiFetch('/api/habits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, emoji }) });
+            if (habits) { appData.habits = habits; renderHabits(); }
+        }
+
+        function toggleHabit(id, date) {
+            const h = (appData.habits || []).find(h => h.id === id);
+            if (!h) return;
+            h.checks = h.checks || {};
+            if (h.checks[date]) delete h.checks[date]; else h.checks[date] = true;
+            renderHabits();
+            fetch(`/api/habits/${id}/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date }) })
+                .then(r => r.ok && r.json()).then(habits => { if (habits) { appData.habits = habits; renderHabits(); } }).catch(() => {});
+        }
+
+        function deleteHabit(id) {
+            const h = (appData.habits || []).find(h => h.id === id);
+            if (!h) return;
+            appData.habits = appData.habits.filter(x => x.id !== id);
+            renderHabits();
+            bgSave(`/api/habits/${id}`, 'DELETE');
+            showToast(`"${h.name}" silindi`, 'info');
         }
 
         // ── Drag-and-drop ──────────────────────────────────────────────────────
@@ -1977,18 +1557,18 @@
             <svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="display:block;overflow:visible">
                 <defs>
                     <linearGradient id="eurFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#6c63ff" stop-opacity=".4"/>
-                        <stop offset="100%" stop-color="#6c63ff" stop-opacity="0"/>
+                        <stop offset="0%" style="stop-color:var(--accent)" stop-opacity=".4"/>
+                        <stop offset="100%" style="stop-color:var(--accent)" stop-opacity="0"/>
                     </linearGradient>
                     <filter id="eurGlow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
                 </defs>
                 <path d="${fill}" fill="url(#eurFill)"/>
-                <path d="${line}" fill="none" stroke="#6c63ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                <path d="${line}" fill="none" style="stroke:var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
                       filter="url(#eurGlow)"
                       style="stroke-dasharray:${pathLen};stroke-dashoffset:${pathLen};animation:eurDraw 1.8s cubic-bezier(.4,0,.2,1) forwards"/>
-                <circle cx="${lp.x.toFixed(1)}" cy="${lp.y.toFixed(1)}" r="3.5" fill="#6c63ff" style="animation:wxSunPulse 2s ease-in-out infinite"/>
-                <text x="${maxY.x.toFixed(1)}" y="${(maxY.y-4).toFixed(1)}" font-size="7.5" fill="#a78bfa" text-anchor="middle" opacity=".75">${max.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})}</text>
-                <text x="${minY.x.toFixed(1)}" y="${(minY.y+10).toFixed(1)}" font-size="7.5" fill="#7c3aed" text-anchor="middle" opacity=".65">${min.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})}</text>
+                <circle cx="${lp.x.toFixed(1)}" cy="${lp.y.toFixed(1)}" r="3.5" style="fill:var(--accent);animation:wxSunPulse 2s ease-in-out infinite"/>
+                <text x="${maxY.x.toFixed(1)}" y="${(maxY.y-4).toFixed(1)}" font-size="7.5" style="fill:var(--text-secondary)" text-anchor="middle" opacity=".85">${max.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})}</text>
+                <text x="${minY.x.toFixed(1)}" y="${(minY.y+10).toFixed(1)}" font-size="7.5" style="fill:var(--text-muted)" text-anchor="middle" opacity=".85">${min.toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1})}</text>
             </svg>
             <div style="display:flex;justify-content:space-between;margin-top:3px">
                 <span style="font-size:.6rem;color:var(--text-muted)">${vals[0].d.slice(5)}</span>

@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import sqlite3
@@ -101,7 +102,27 @@ DEFAULT_DATA = {
     "habits": [],
     "calendar_notes": {},
     "card_order": DEFAULT_CARD_ORDER,
+    "pomo_log": {},
 }
+
+POMO_KEEP_DAYS = 120
+HABIT_EDIT_DAYS = 7
+
+
+def _client_date(body):
+    """İstemcinin yerel tarihini (YYYY-MM-DD) doğrular; yoksa sunucu tarihi.
+    Render UTC'de çalıştığı için gece yarısı Türkiye saatiyle kayma olmasın diye
+    tarihi tarayıcı gönderir. Bugünden en fazla 1 gün ileri, HABIT_EDIT_DAYS geri."""
+    from datetime import date, timedelta
+    today = date.today()
+    raw = (body or {}).get('date', '')
+    try:
+        d = date.fromisoformat(str(raw)[:10])
+    except ValueError:
+        return today
+    if today - timedelta(days=HABIT_EDIT_DAYS) <= d <= today + timedelta(days=1):
+        return d
+    return today
 
 
 # ── Rate limiting ──────────────────────────────────────────────────────────────
@@ -192,7 +213,9 @@ def _parse_data(row):
     if row and row['data']:
         try:
             stored = json.loads(row['data'])
-            merged = dict(DEFAULT_DATA)
+            # deepcopy: sığ kopyada varsayılan listeler (habits, todos...) tüm
+            # kullanıcılar arasında paylaşılıp append ile kirlenebiliyordu.
+            merged = copy.deepcopy(DEFAULT_DATA)
             merged.update(stored)
             if 'card_order' not in merged:
                 merged['card_order'] = DEFAULT_CARD_ORDER[:]
@@ -206,7 +229,7 @@ def _parse_data(row):
             return merged
         except Exception:
             pass
-    return dict(DEFAULT_DATA)
+    return copy.deepcopy(DEFAULT_DATA)
 
 
 def load_data():
@@ -519,11 +542,21 @@ def delete_bookmark(index):
     return jsonify(data['bookmarks'])
 
 
+THEMES = ('dark', 'purple', 'light')
+
+
 @app.route('/api/theme', methods=['POST'])
 @login_required
 def toggle_theme():
+    """Gövdede geçerli bir {theme} varsa onu ayarlar, yoksa sıradaki temaya geçer
+    (gece → mor gece → gündüz → gece)."""
+    wanted = (request.get_json(silent=True) or {}).get('theme')
     def _toggle(data):
-        data['theme'] = 'light' if data['theme'] == 'dark' else 'dark'
+        if wanted in THEMES:
+            data['theme'] = wanted
+        else:
+            cur = data.get('theme') if data.get('theme') in THEMES else 'dark'
+            data['theme'] = THEMES[(THEMES.index(cur) + 1) % len(THEMES)]
     data = atomic_update(_toggle)
     return jsonify({'theme': data['theme']})
 
@@ -630,8 +663,7 @@ def delete_habit(habit_id):
 @app.route('/api/habits/<int:habit_id>/check', methods=['POST'])
 @login_required
 def check_habit(habit_id):
-    from datetime import date
-    today = date.today().isoformat()
+    today = _client_date(request.get_json(silent=True)).isoformat()
     def _check(data):
         for h in data.get('habits', []):
             if h['id'] == habit_id:
@@ -644,6 +676,35 @@ def check_habit(habit_id):
                 break
     data = atomic_update(_check)
     return jsonify(data['habits'])
+
+
+# ── Pomodoro API ───────────────────────────────────────────────────────────────
+
+@app.route('/api/pomodoro/session', methods=['POST'])
+@login_required
+@rate_limit(30, 60)
+def add_pomo_session():
+    """Biten çalışma seansını hesaba yazar: {date, sessions?, minutes?}.
+    sessions/minutes verilmezse 1 seans / 25 dk sayılır (eski localStorage
+    istatistiklerini taşımak için toplu değer de gönderilebilir)."""
+    from datetime import date, timedelta
+    body = request.get_json(silent=True) or {}
+    day = _client_date(body).isoformat()
+    try:
+        sessions = max(0, min(int(body.get('sessions', 1)), 48))
+        minutes  = max(0, min(int(body.get('minutes', 25 * sessions)), 24 * 60))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Geçersiz değer.'}), 400
+    cutoff = (date.today() - timedelta(days=POMO_KEEP_DAYS)).isoformat()
+    def _add(data):
+        log = data.get('pomo_log') or {}
+        entry = log.get(day) or {'s': 0, 'm': 0}
+        entry['s'] += sessions
+        entry['m'] += minutes
+        log[day] = entry
+        data['pomo_log'] = {k: v for k, v in log.items() if k >= cutoff}
+    data = atomic_update(_add)
+    return jsonify(data['pomo_log'])
 
 
 # ── Calendar Notes API ─────────────────────────────────────────────────────────

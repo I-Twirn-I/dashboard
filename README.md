@@ -16,7 +16,9 @@ Kişisel kullanım için geliştirilmiş, tek sayfadan oluşan bir **fullstack d
 | 🔔 **Hatırlatıcılar** | Zamanlı ve tekrarlayan hatırlatıcı oluşturma |
 | ✅ **Yapılacaklar** | Görev ekleme, tamamlama ve takip |
 | 📝 **Hızlı Notlar** | Anlık not alma alanı |
-| 🍅 **Pomodoro** | Çalışma/mola zamanlayıcısı, günlük ve haftalık kişisel istatistikler |
+| 🍅 **Pomodoro** | Çalışma/mola zamanlayıcısı; istatistikler hesaba kaydedilir (her cihazda aynı), son 7 günün çubuk grafiği |
+| 🔥 **Alışkanlıklar** | Günlük alışkanlık takibi, seri (streak) sayacı, son 7 günü geriye dönük işaretleme, 12 haftalık ısı haritası |
+| 🪵 **Gece Masası teması** | Dokulu masa üstü görünümü (ahşap, kağıt, spiralli masa takvimi, çizgili defter); lamba ışığı günün saatine göre değişir |
 | 📈 **Piyasalar** | Döviz, kripto ve altın fiyatları |
 | 🎵 **Spotify** | Spotify entegrasyonu ile müzik kontrolü |
 | 👋 **Kişiselleştirilmiş Karşılama** | Kullanıcı adına ve günün saatine göre dinamik karşılama mesajı (günaydın / iyi günler / iyi akşamlar / iyi geceler) |
