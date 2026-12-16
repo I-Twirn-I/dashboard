@@ -24,6 +24,7 @@
             </div>
             <div class="header-actions">
                 <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn" title="Tema değiştir">🌙</button>
+                <button type="button" class="btn-header" onclick="resetCardOrder()" title="Kartları varsayılan yerlerine döndür">Düzeni sıfırla</button>
                 <a href="/change-password" class="btn-header">Şifre</a>
                 <a href="/logout" class="btn-header">Çıkış</a>
             </div>
@@ -1301,14 +1302,26 @@
         }
 
         // ── Drag-and-drop ──────────────────────────────────────────────────────
+        // HTML'deki sıra = varsayılan düzen (sayfa yüklenince bir kez okunur)
+        const DEFAULT_ORDER = [...document.querySelectorAll('#main-grid [data-card]')].map(c => c.dataset.card);
+
         function applyCardOrder(order) {
             if (!order || order.length === 0) return;
             const grid = document.getElementById('main-grid');
             const cards = {};
             grid.querySelectorAll('[data-card]').forEach(c => { cards[c.dataset.card] = c; });
-            order.forEach(key => {
-                if (cards[key]) grid.appendChild(cards[key]);
-            });
+            // Kayıtlı sırada olmayan kartlar (ör. sonradan eklenen Alışkanlıklar) varsayılan
+            // yerine yerleşsin; eskiden en başta kalıp tüm düzeni kaydırıyorlardı.
+            const final = [...new Set(order)].filter(k => cards[k]);
+            DEFAULT_ORDER.forEach((k, i) => { if (!final.includes(k)) final.splice(Math.min(i, final.length), 0, k); });
+            final.forEach(k => grid.appendChild(cards[k]));
+        }
+
+        function resetCardOrder() {
+            applyCardOrder(DEFAULT_ORDER);
+            appData.card_order = DEFAULT_ORDER;
+            fetch('/api/card-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order: DEFAULT_ORDER }) }).catch(() => {});
+            showToast('Kartlar varsayılan düzene döndü', 'success');
         }
 
         function initSortable() {
