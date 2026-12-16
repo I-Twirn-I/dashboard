@@ -1,0 +1,325 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   Giriş / kayıt / şifre sayfaları — "Lambayı yak"
+   Gece masası: sayfa karanlık açılır, masa lambası kısa bir titremeyle yanar,
+   ışık masadaki kâğıda düşer. Form o kâğıdın üstünde.
+   Tema dashboard'dan gelir (localStorage dashboard_theme: dark / purple / light).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+    --font-main: 'Manrope', system-ui, sans-serif;
+    --font-display: 'Fraunces', Georgia, serif;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2400' height='420'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .11' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .03 0 0 0 0 .02 0 0 0 1.6 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+    --paper-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6 .9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+
+    /* Gece (varsayılan) */
+    --desk: #16110d;
+    --lamp: rgba(255, 176, 78, .30);
+    --lamp-mid: rgba(255, 150, 60, .10);
+    --moon: rgba(150, 175, 220, .17);
+    --paper: #f1e6d2;
+    --paper-under: #d9cbb2;
+    --ink: #2a1f16;
+    --ink-soft: #6f5e4d;
+    --rule: rgba(42, 31, 22, .14);
+    --well: rgba(42, 31, 22, .06);
+    --accent: #c9791c;          /* lamba sarısının kâğıtta okunur tonu */
+    --glow: rgba(240, 167, 60, .45);
+    --danger: #a8341f;
+    --danger-soft: rgba(168, 52, 31, .09);
+    --success: #2f7353;
+    --success-soft: rgba(47, 115, 83, .1);
+    --night: rgba(4, 3, 2, .78);
+    --mullion: rgba(0, 0, 0, .55);
+}
+
+[data-theme="purple"] {
+    --desk: #0f0a11;
+    --lamp: rgba(160, 100, 255, .30);
+    --lamp-mid: rgba(130, 80, 230, .10);
+    --moon: rgba(175, 160, 235, .16);
+    --paper: #eee6f2;
+    --paper-under: #cfc2d9;
+    --ink: #22172e;
+    --ink-soft: #66577a;
+    --rule: rgba(34, 23, 46, .14);
+    --well: rgba(34, 23, 46, .06);
+    --accent: #7a46c2;
+    --glow: rgba(184, 140, 255, .5);
+    --night: rgba(4, 2, 6, .8);
+}
+
+[data-theme="light"] {
+    --desk: #d9c9b2;
+    --lamp: rgba(255, 236, 200, .55);
+    --lamp-mid: rgba(255, 225, 180, .18);
+    --moon: rgba(255, 238, 200, .45);   /* gündüz: pencereden güneş */
+    --paper: #fffaf0;
+    --paper-under: #eadfcb;
+    --night: transparent;
+    --mullion: rgba(90, 60, 30, .12);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { min-height: 100%; }
+
+body {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 48px 18px;
+    font: 15px/1.55 var(--font-main);
+    color: var(--ink);
+    background-color: var(--desk);
+    background-image:
+        radial-gradient(ellipse 120% 90% at 50% 120%, rgba(0, 0, 0, .4), transparent 60%),
+        var(--wood),
+        var(--grain);
+    background-size: auto, 2400px 420px, 180px;
+    background-attachment: fixed;
+    overflow-x: hidden;
+}
+[data-theme="light"] body {
+    background-size: auto, 2400px 420px, 180px;
+    background-image:
+        linear-gradient(rgba(222, 207, 186, .72), rgba(222, 207, 186, .72)),
+        var(--wood),
+        var(--grain);
+}
+
+/* ── Sahne ───────────────────────────────────────────────────────────────── */
+.scene { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+
+/* Masa lambasının ışık havuzu: kâğıdın biraz üstünde ve solunda */
+.scene .lamp {
+    position: absolute; left: 50%; top: 46%;
+    width: min(1100px, 160vw); height: min(820px, 120vh);
+    transform: translate(-54%, -58%);
+    background: radial-gradient(ellipse 50% 50% at 50% 50%, var(--lamp), var(--lamp-mid) 45%, transparent 72%);
+    mix-blend-mode: screen;
+    animation: lampOn 1.5s .25s steps(1, end) both;
+}
+[data-theme="light"] .scene .lamp { mix-blend-mode: soft-light; animation: none; }
+
+/* Pencereden düşen ışık: dört camlı, çapraz gölgeli, yumuşak */
+.scene .window {
+    position: absolute; left: -6vw; top: -8vh;
+    width: 46vw; max-width: 620px; height: 52vh;
+    transform: rotate(-9deg) skewX(-22deg);
+    background:
+        linear-gradient(90deg, transparent calc(50% - 7px), var(--mullion) calc(50% - 7px), var(--mullion) calc(50% + 7px), transparent calc(50% + 7px)),
+        linear-gradient(0deg, transparent calc(50% - 7px), var(--mullion) calc(50% - 7px), var(--mullion) calc(50% + 7px), transparent calc(50% + 7px)),
+        var(--moon);
+    -webkit-mask: linear-gradient(115deg, #000 30%, transparent 85%);
+            mask: linear-gradient(115deg, #000 30%, transparent 85%);
+    filter: blur(7px);
+    opacity: .9;
+}
+[data-theme="light"] .scene .window { mix-blend-mode: soft-light; opacity: 1; }
+
+/* Kahve fincanı izi */
+.scene .ring {
+    position: absolute; right: 9vw; bottom: 10vh; width: 150px; height: 150px; border-radius: 50%;
+    /* koyu ahşapta kurumuş leke açık kenarlı görünür, açık ahşapta koyu */
+    --stain: rgba(255, 214, 160, .14);
+    --stain-fill: rgba(255, 214, 160, .035);
+    background:
+        radial-gradient(circle, var(--stain-fill) 0 58%, var(--stain) 63%, transparent 68%),
+        radial-gradient(circle at 57% 45%, transparent 63%, var(--stain) 66%, transparent 69%);
+    /* halka her yerde aynı koyulukta olmasın: kahve bir tarafa daha çok birikir */
+    -webkit-mask: conic-gradient(from 40deg, #000, rgba(0,0,0,.25) 25%, #000 45%, rgba(0,0,0,.5) 70%, rgba(0,0,0,.15) 85%, #000);
+            mask: conic-gradient(from 40deg, #000, rgba(0,0,0,.25) 25%, #000 45%, rgba(0,0,0,.5) 70%, rgba(0,0,0,.15) 85%, #000);
+    filter: blur(.6px);
+    transform: rotate(18deg);
+}
+[data-theme="purple"] .scene .ring { --stain: rgba(220, 190, 255, .16); --stain-fill: rgba(220, 190, 255, .03); }
+[data-theme="light"] .scene .ring { --stain: rgba(95, 55, 20, .3); --stain-fill: rgba(95, 55, 20, .05); }
+
+/* Lamba yanmadan önceki karanlık: kartın da üstünde, tıklamayı engellemez */
+.blackout {
+    position: fixed; inset: 0; z-index: 5; pointer-events: none;
+    background: radial-gradient(ellipse 80% 70% at 47% 42%, transparent 0 42%, var(--night) 100%);
+}
+.blackout::after {
+    content: ''; position: absolute; inset: 0; background: #030201;
+    animation: lightsOn 1.5s .25s steps(1, end) both;
+}
+[data-theme="light"] .blackout { display: none; }
+
+/* Titreme: tık … tık-tık … yandı */
+@keyframes lampOn {
+    0%   { opacity: 0; }
+    10%  { opacity: .75; }
+    15%  { opacity: .08; }
+    26%  { opacity: .9; }
+    30%  { opacity: .3; }
+    42%  { opacity: 1; }
+    100% { opacity: 1; }
+}
+@keyframes lightsOn {
+    0%   { opacity: 1; }
+    10%  { opacity: .35; }
+    15%  { opacity: .92; }
+    26%  { opacity: .2; }
+    30%  { opacity: .7; }
+    42%  { opacity: 0; }
+    100% { opacity: 0; }
+}
+
+/* Mor gece: lamba yandıktan sonra ışık hafifçe salınır (dashboard'daki gibi) */
+[data-theme="purple"] .scene .lamp {
+    animation: lampOn 1.5s .25s steps(1, end) both, lampSway 11s 1.8s ease-in-out infinite alternate;
+}
+@keyframes lampSway {
+    from { transform: translate(-54%, -58%) rotate(-3deg); }
+    to   { transform: translate(-50%, -56%) rotate(3deg); }
+}
+
+/* ── Kâğıt ───────────────────────────────────────────────────────────────── */
+.stack { position: relative; z-index: 1; width: 100%; max-width: 410px; }
+
+/* Altta duran ikinci yaprak */
+.stack::before {
+    content: ''; position: absolute; inset: 6px -4px -6px 4px;
+    background: var(--paper-under); background-image: var(--paper-fiber);
+    border-radius: 3px;
+    transform: rotate(2.6deg);
+    box-shadow: 0 18px 30px -16px rgba(0, 0, 0, .7);
+}
+
+.card {
+    position: relative;
+    background-color: var(--paper);
+    background-image:
+        linear-gradient(170deg, rgba(255, 255, 255, .35), transparent 40%),
+        var(--paper-fiber);
+    border-radius: 3px;
+    padding: 40px 38px 30px;
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, .5) inset,
+        0 30px 50px -22px rgba(0, 0, 0, .85),
+        0 4px 10px rgba(0, 0, 0, .35);
+    transform: rotate(-.6deg);
+}
+
+/* Kâğıdı masaya tutturan bant */
+.card::before {
+    content: ''; position: absolute; top: -12px; left: 50%; width: 92px; height: 26px;
+    transform: translateX(-50%) rotate(-3deg);
+    background: rgba(255, 248, 230, .55);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .15);
+    -webkit-mask: linear-gradient(90deg, transparent 0 2px, #000 2px calc(100% - 2px), transparent 0);
+            mask: linear-gradient(90deg, transparent 0 2px, #000 2px calc(100% - 2px), transparent 0);
+}
+[data-theme="purple"] .card::before { background: rgba(225, 205, 255, .5); }
+
+.logo { display: none; }   /* eski emoji logoları — sahne artık o işi görüyor */
+
+h1 {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-weight: 600;
+    font-size: 2rem; line-height: 1.1; letter-spacing: -.01em;
+    color: var(--ink);
+    margin-bottom: 6px;
+}
+.subtitle { color: var(--ink-soft); font-size: .95rem; margin-bottom: 28px; }
+
+.form-group { margin-bottom: 16px; }
+
+label {
+    display: block; margin-bottom: 6px;
+    font-size: .86rem; font-weight: 600; color: var(--ink-soft);
+}
+
+input, select {
+    width: 100%; min-height: 46px; padding: 11px 14px;
+    background: var(--well);
+    border: 1px solid var(--rule); border-bottom: 2px solid var(--rule);
+    border-radius: 6px 6px 3px 3px;
+    color: var(--ink);
+    font: 500 .97rem var(--font-main);
+    outline: none;
+    transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+select { appearance: none; -webkit-appearance: none; padding-right: 38px; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+    background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%;
+    background-size: 6px 6px; background-repeat: no-repeat;
+    background-color: var(--well);
+}
+select option { background: var(--paper); color: var(--ink); }
+input::placeholder { color: var(--ink-soft); opacity: .6; }
+input:hover, select:hover { border-color: rgba(42, 31, 22, .28); }
+input:focus, select:focus {
+    background-color: rgba(255, 255, 255, .45);
+    border-color: var(--rule); border-bottom-color: var(--accent);
+    box-shadow: 0 6px 14px -10px var(--glow);
+}
+
+.hint { font-size: .8rem; color: var(--ink-soft); margin-top: 5px; }
+
+.question-box {
+    padding: 11px 14px; border-left: 3px solid var(--accent);
+    background: var(--well); border-radius: 3px;
+    font: italic 500 1rem var(--font-display); color: var(--ink);
+}
+
+.alert, .alert-error, .alert-success {
+    padding: 11px 14px; margin-bottom: 18px; border-radius: 4px;
+    font-size: .9rem; border-left: 3px solid currentColor;
+}
+.alert-error   { background: var(--danger-soft);  color: var(--danger); }
+.alert-success { background: var(--success-soft); color: var(--success); }
+.alert a { color: inherit; font-weight: 700; }
+
+.btn {
+    width: 100%; min-height: 48px; margin-top: 10px;
+    background: var(--ink); color: var(--paper);
+    border: none; border-radius: 6px;
+    font: 700 1rem var(--font-main); letter-spacing: .01em;
+    cursor: pointer;
+    box-shadow: 0 10px 20px -12px rgba(0, 0, 0, .7);
+    transition: transform .15s, box-shadow .25s;
+}
+.btn:hover { box-shadow: 0 10px 26px -8px var(--glow), 0 0 0 1px var(--accent) inset; transform: translateY(-1px); }
+.btn:active { transform: translateY(1px); }
+
+.pw-wrapper { position: relative; }
+.pw-wrapper input { padding-right: 46px; }
+.pw-toggle {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    width: auto; min-height: 0; margin: 0; padding: 4px 7px;
+    background: none; border: none; border-radius: 6px; box-shadow: none;
+    color: var(--ink-soft); font-size: 1rem; cursor: pointer; opacity: .7;
+}
+.pw-toggle:hover { opacity: 1; background: var(--well); transform: translateY(-50%); box-shadow: none; }
+
+.footer {
+    margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--rule);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px;
+    font-size: .9rem; color: var(--ink-soft);
+}
+.footer a { color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.footer a:hover { color: var(--accent); }
+
+/* Klavye odağı */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible { outline: none; }
+
+/* ── Mobil ───────────────────────────────────────────────────────────────── */
+@media (max-width: 520px) {
+    body { padding: 36px 12px; }
+    .card { padding: 34px 22px 24px; transform: none; }
+    .stack::before { transform: rotate(1.6deg); }
+    h1 { font-size: 1.7rem; }
+    .scene .ring { display: none; }
+    .scene .window { width: 80vw; }
+    .blackout { background: none; }   /* küçük ekranda kenar karartması formu örtmesin */
+}
+
+/* ── Hareket azaltma ─────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .scene .lamp, [data-theme="purple"] .scene .lamp { animation: none; }
+    .blackout::after { animation: none; opacity: 0; }
+}
