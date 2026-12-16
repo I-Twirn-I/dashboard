@@ -779,6 +779,96 @@ button:focus-visible, a:focus-visible, .calendar-day:focus-visible, .habit-dot:f
 }
 .spotify-btn:hover { background: var(--accent); color: var(--accent-ink); }
 
+/* ── Müzik kaynağı seçici (🎵) ───────────────────────────────────────────── */
+.music-picker { position: relative; }
+.music-toggle { position: relative; }
+.music-dot {
+    position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
+    background: #1DB954; box-shadow: 0 0 0 2px var(--card), 0 0 8px rgba(29, 185, 84, .7);
+    transition: background .3s, box-shadow .3s;
+}
+.music-dot[data-source="youtube"] { background: #FF0033; box-shadow: 0 0 0 2px var(--card), 0 0 8px rgba(255, 0, 51, .7); }
+.music-picker.open .music-toggle { border-color: var(--accent); }
+
+.music-menu {
+    position: absolute; top: calc(100% + 10px); right: 0; z-index: 60;
+    width: 270px; padding: 8px;
+    background: var(--card); background-image: var(--grain);
+    border: 1px solid var(--edge-hi); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg), 0 0 40px -10px var(--accent-glow);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateY(-8px) scale(.96); transform-origin: top right;
+    transition: opacity .22s ease, transform .28s cubic-bezier(.2, .9, .3, 1.25), visibility 0s .28s;
+}
+.music-menu::before {   /* küçük ok */
+    content: ''; position: absolute; top: -6px; right: 16px; width: 10px; height: 10px;
+    background: var(--card); border-left: 1px solid var(--edge-hi); border-top: 1px solid var(--edge-hi);
+    transform: rotate(45deg);
+}
+.music-picker.open .music-menu {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+    transition: opacity .22s ease, transform .28s cubic-bezier(.2, .9, .3, 1.25), visibility 0s;
+}
+.music-menu-title {
+    font: 700 .7rem var(--font-main); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--text-muted); padding: 4px 8px 8px;
+}
+.music-opt {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 10px;
+    background: none; border: 1px solid transparent; border-radius: var(--radius-sm);
+    color: var(--text-primary); text-align: left; cursor: pointer; font-family: var(--font-main);
+    opacity: 0; transform: translateX(10px);
+    transition: background .2s, border-color .2s, opacity .25s, transform .3s cubic-bezier(.2, .9, .3, 1.2);
+}
+.music-picker.open .music-opt { opacity: 1; transform: none; }
+.music-picker.open .music-opt:nth-of-type(1) { transition-delay: .05s; }
+.music-picker.open .music-opt:nth-of-type(2) { transition-delay: .11s; }
+.music-opt:hover { background: var(--accent-soft); }
+.music-opt.active { border-color: var(--edge-hi); background: var(--well); }
+.music-opt-logo { width: 32px; height: 32px; flex: none; transition: transform .3s; }
+.music-opt-logo svg { width: 100%; height: 100%; display: block; }
+.music-opt:hover .music-opt-logo { transform: rotate(-12deg) scale(1.08); }
+.music-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.music-opt-text b { font-size: .9rem; }
+.music-opt-text small { font-size: .72rem; color: var(--text-secondary); }
+.music-opt-check { color: var(--accent); font-weight: 800; opacity: 0; transform: scale(.5); transition: opacity .2s, transform .25s; }
+.music-opt.active .music-opt-check { opacity: 1; transform: none; }
+
+/* Sol üstteki alanın geçişi */
+.music-slot { transition: opacity .22s ease, transform .22s ease, filter .22s ease; }
+.music-slot.music-leave { opacity: 0; transform: translateY(-6px) scale(.97); filter: blur(3px); }
+.music-slot.music-enter { animation: musicIn .45s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes musicIn { from { opacity: 0; transform: translateY(8px) scale(.97); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* YouTube Music görünümü */
+.music-src-youtube { border-left: 3px solid #FF0033; }
+.music-src-spotify { border-left: 3px solid #1DB954; }
+.yt-art { border-radius: 8px; animation: none; box-shadow: 0 0 0 1px var(--edge-hi); }
+.yt-art-empty { display: inline-flex; align-items: center; justify-content: center; background: var(--well); color: #FF0033; font-size: 1.3rem; }
+.yt-live { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: .7rem; color: var(--text-muted); }
+.yt-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.yt-eq i { width: 3px; height: 100%; background: #FF0033; border-radius: 1px; transform-origin: bottom; animation: ytEq .9s ease-in-out infinite; }
+.yt-eq i:nth-child(2) { animation-delay: -.3s; }
+.yt-eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes ytEq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+.yt-change { color: var(--text-muted); font-size: .75rem; }
+.yt-change:hover { color: var(--accent); }
+.yt-form-row { display: flex; gap: 6px; margin-top: 7px; }
+.yt-input {
+    flex: 1; min-width: 0; min-height: 34px; padding: 0 10px;
+    background: var(--well); color: var(--text-primary);
+    border: 1px solid var(--edge); border-radius: var(--radius-sm); font: 500 .82rem var(--font-main);
+}
+.yt-input:focus { outline: none; border-color: #FF0033; }
+.yt-help {
+    display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 3px;
+    border-radius: 50%; border: 1px solid var(--edge-hi); font-size: .65rem; cursor: help;
+}
+@media (prefers-reduced-motion: reduce) {
+    .music-menu, .music-opt, .music-slot { transition: none; }
+    .music-slot.music-enter, .yt-eq i { animation: none; }
+}
+
 /* ── Piyasalar: borsa şeridi ─────────────────────────────────────────────── */
 .rate-item {
     display: flex; align-items: baseline; justify-content: space-between; gap: 8px;

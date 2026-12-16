@@ -140,7 +140,11 @@ DEFAULT_DATA = {
     "calendar_notes": {},
     "card_order": DEFAULT_CARD_ORDER,
     "pomo_log": {},
+    "music_source": "spotify",
+    "listenbrainz_user": "",
 }
+
+MUSIC_SOURCES = ('spotify', 'youtube')
 
 POMO_KEEP_DAYS = 120
 HABIT_EDIT_DAYS = 7
@@ -1184,6 +1188,101 @@ def get_spotify():
         return jsonify({'connected': True, 'playing': False})
     except Exception:
         return jsonify({'connected': True, 'playing': False})
+
+
+# ── Müzik kaynağı + YouTube Music (ListenBrainz üzerinden) ─────────────────────
+# YouTube Music'in "şu an çalan" API'si yok. Kullanıcı tarayıcısına Web Scrobbler
+# eklentisini kurup ListenBrainz'e bağlar; biz ListenBrainz'in herkese açık
+# playing-now ucunu okuruz (anahtar gerekmez).
+
+LB_USER_RE = re.compile(r'^[\w.\- ]{1,64}$')
+LB_CACHE_TTL = 8
+_lb_cache = {}   # kullanıcı adı (küçük harf) -> (zaman, sonuç)
+_YT_ID_RE = re.compile(r'^[\w-]{11}$')
+
+
+def _yt_thumb(info):
+    """Web Scrobbler'ın gönderdiği origin_url'den YouTube kapak görseli."""
+    url = str((info or {}).get('origin_url') or '')
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except ValueError:
+        return ''
+    host = (parsed.hostname or '').lower()
+    if not (host == 'youtu.be' or host.endswith('youtube.com')):
+        return ''
+    vid = parsed.path.lstrip('/') if host == 'youtu.be' else \
+        (urllib.parse.parse_qs(parsed.query).get('v') or [''])[0]
+    return f'https://i.ytimg.com/vi/{vid}/hqdefault.jpg' if _YT_ID_RE.match(vid) else ''
+
+
+def _fetch_playing_now(username):
+    key = username.lower()
+    hit = _lb_cache.get(key)
+    if hit and time.time() - hit[0] < LB_CACHE_TTL:
+        return hit[1]
+    url = ('https://api.listenbrainz.org/1/user/'
+           f'{urllib.parse.quote(username, safe="")}/playing-now')
+    req = urllib.request.Request(url, headers={'User-Agent': 'dashboard/1.0'})
+    try:
+        with urllib.request.urlopen(req, timeout=6) as res:
+            payload = json.loads(res.read().decode()).get('payload') or {}
+        listens = payload.get('listens') or []
+        if not listens:
+            result = {'connected': True, 'playing': False}
+        else:
+            meta = listens[0].get('track_metadata') or {}
+            info = meta.get('additional_info') or {}
+            result = {
+                'connected': True,
+                'playing':   True,
+                'title':     _text(meta.get('track_name'), 200),
+                'artist':    _text(meta.get('artist_name'), 200),
+                'album_art': _yt_thumb(info),
+            }
+    except urllib.error.HTTPError as e:
+        result = {'connected': True, 'playing': False,
+                  'error': 'not_found' if e.code == 404 else 'unavailable'}
+    except Exception:
+        result = {'connected': True, 'playing': False, 'error': 'unavailable'}
+    _lb_cache[key] = (time.time(), result)
+    if len(_lb_cache) > 500:
+        _lb_cache.clear()
+    return result
+
+
+@app.route('/api/music/source', methods=['POST'])
+@login_required
+@rate_limit(30, 60)
+def set_music_source():
+    source = (request.get_json(silent=True) or {}).get('source')
+    if source not in MUSIC_SOURCES:
+        return jsonify({'error': 'Geçersiz müzik kaynağı.'}), 400
+    atomic_update(lambda data: data.update({'music_source': source}))
+    return jsonify({'music_source': source})
+
+
+@app.route('/api/music/listenbrainz', methods=['POST'])
+@login_required
+@rate_limit(20, 60)
+def set_listenbrainz_user():
+    name = _text((request.get_json(silent=True) or {}).get('username'), 64)
+    if name and not LB_USER_RE.match(name):
+        return jsonify({'error': 'Geçersiz ListenBrainz kullanıcı adı.'}), 400
+    atomic_update(lambda data: data.update({'listenbrainz_user': name}))
+    return jsonify({'listenbrainz_user': name})
+
+
+@app.route('/api/music/youtube')
+@login_required
+@rate_limit(40, 60)
+def get_youtube_music():
+    name = load_data().get('listenbrainz_user') or ''
+    if not name:
+        return jsonify({'connected': False})
+    result = dict(_fetch_playing_now(name))
+    result['user'] = name
+    return jsonify(result)
 
 
 # ── Startup ────────────────────────────────────────────────────────────────────

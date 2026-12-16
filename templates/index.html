@@ -6,7 +6,7 @@
     <title>Dashboard — {{ username }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Manrope:wght@400;500;600;700;800&family=Shantell+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=5">
+    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=6">
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 </head>
 <body>
@@ -16,13 +16,30 @@
     <div class="container">
         <div class="header">
             <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-                <div id="spotify-content"></div>
+                <div id="spotify-content" class="music-slot"></div>
                 <div class="greeting">
                     <h1 id="greeting-text">Merhaba, <span>{{ username }}</span></h1>
                     <p id="greeting-sub"></p>
                 </div>
             </div>
             <div class="header-actions">
+                <div class="music-picker" id="music-picker">
+                    <button type="button" class="theme-toggle music-toggle" id="music-btn" onclick="toggleMusicMenu(event)"
+                            title="Müzik kaynağı" aria-haspopup="true" aria-expanded="false">🎵<span class="music-dot" id="music-dot"></span></button>
+                    <div class="music-menu" id="music-menu" role="menu">
+                        <div class="music-menu-title">Müzik kaynağı</div>
+                        <button type="button" class="music-opt" data-source="spotify" role="menuitemradio" onclick="chooseMusicSource('spotify')">
+                            <span class="music-opt-logo logo-spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M6.5 9.3c3.7-1.1 7.9-.8 11.1 1M7.2 12.4c3-.8 6.3-.5 8.9.9M7.9 15.3c2.3-.6 4.7-.4 6.7.7" stroke="#0b1a10" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></span>
+                            <span class="music-opt-text"><b>Spotify</b><small>Hesabını bağla, çalanı göster</small></span>
+                            <span class="music-opt-check">✓</span>
+                        </button>
+                        <button type="button" class="music-opt" data-source="youtube" role="menuitemradio" onclick="chooseMusicSource('youtube')">
+                            <span class="music-opt-logo logo-yt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#FF0033"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M10.2 9.2v5.6l4.6-2.8z" fill="#fff"/></svg></span>
+                            <span class="music-opt-text"><b>YouTube Music</b><small>ListenBrainz ile çalanı göster</small></span>
+                            <span class="music-opt-check">✓</span>
+                        </button>
+                    </div>
+                </div>
                 <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn" title="Tema değiştir">🌙</button>
                 <button type="button" class="btn-header" onclick="resetCardOrder()" title="Kartları varsayılan yerlerine döndür">Düzeni sıfırla</button>
                 <a href="/change-password" class="btn-header">Şifre</a>
@@ -331,9 +348,6 @@
                 }, { once: true });
             });
 
-            fetchSpotify();
-            setInterval(fetchSpotify, 5000);
-
             try {
                 const res = await fetch('/api/data');
                 appData = await res.json();
@@ -342,6 +356,7 @@
             }
 
             applyTheme(appData.theme || 'dark');
+            initMusic(appData.music_source);
             updateClock();
             setInterval(updateClock, 1000);
             updateGreeting();
@@ -1342,45 +1357,197 @@
             });
         }
 
-        // ── Spotify ────────────────────────────────────────────────────────────
-        async function fetchSpotify() {
+        // ── Müzik: Spotify / YouTube Music ─────────────────────────────────────
+        const MUSIC_SOURCES = ['spotify', 'youtube'];
+        let musicSource = 'spotify';
+        let musicTimer = null;
+        let musicSeq = 0;          // eski isteklerin yeni kaynağın üstüne yazmasını engeller
+        let musicHtml = '';        // aynıysa yeniden çizme (yazarken input silinmesin)
+        let ytEditing = false;
+
+        function initMusic(source) {
+            musicSource = MUSIC_SOURCES.includes(source) ? source : 'spotify';
+            updateMusicPicker();
+            refreshMusic();
+            clearInterval(musicTimer);
+            musicTimer = setInterval(() => { if (!document.hidden) refreshMusic(); }, 5000);
+            document.addEventListener('click', e => {
+                if (!document.getElementById('music-picker').contains(e.target)) closeMusicMenu();
+            });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMusicMenu(); });
+        }
+
+        function updateMusicPicker() {
+            document.getElementById('music-dot').dataset.source = musicSource;
+            document.querySelectorAll('.music-opt').forEach(b => {
+                const on = b.dataset.source === musicSource;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-checked', on);
+            });
+        }
+
+        function toggleMusicMenu(e) {
+            e.stopPropagation();
+            const picker = document.getElementById('music-picker');
+            const open = !picker.classList.contains('open');
+            picker.classList.toggle('open', open);
+            document.getElementById('music-btn').setAttribute('aria-expanded', open);
+        }
+
+        function closeMusicMenu() {
+            document.getElementById('music-picker').classList.remove('open');
+            document.getElementById('music-btn').setAttribute('aria-expanded', 'false');
+        }
+
+        async function chooseMusicSource(source) {
+            closeMusicMenu();
+            if (source === musicSource) return;
+            musicSource = source;
+            ytEditing = false;
+            updateMusicPicker();
+            const slot = document.getElementById('spotify-content');
+            slot.classList.add('music-leave');
+            await new Promise(r => setTimeout(r, 220));
+            musicHtml = '';
+            await refreshMusic();
+            slot.classList.remove('music-leave');
+            slot.classList.remove('music-enter'); void slot.offsetWidth; slot.classList.add('music-enter');
+            const res = await apiFetch('/api/music/source', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({source})
+            });
+            if (res) appData.music_source = res.music_source;
+        }
+
+        function setMusicHtml(html) {
+            if (html === musicHtml) return;
+            musicHtml = html;
+            document.getElementById('spotify-content').innerHTML = html;
+        }
+
+        async function refreshMusic() {
+            const seq = ++musicSeq;
+            const source = musicSource;
+            if (source === 'youtube' && ytEditing) { renderYtForm(); return; }
             try {
-                const res = await fetch('/api/spotify');
+                const res = await fetch(source === 'youtube' ? '/api/music/youtube' : '/api/spotify');
+                if (!res.ok) return;
                 const data = await res.json();
-                const el = document.getElementById('spotify-content');
-
-                if (!data.connected) {
-                    el.innerHTML = `
-                        <div class="spotify-widget" style="flex-direction:column;align-items:flex-start;gap:8px;">
-                            <p style="color:var(--text-secondary);font-size:0.88rem;">Spotify bağlı değil</p>
-                            <a href="/spotify/login" class="spotify-btn">🎵 Bağlan</a>
-                        </div>`;
-                    return;
-                }
-
-                if (!data.playing) {
-                    el.innerHTML = `
-                        <div class="spotify-widget">
-                            <span style="font-size:2rem">🎵</span>
-                            <div class="spotify-info">
-                                <div class="spotify-title">Şu an çalmıyor</div>
-                                <div class="spotify-artist">Spotify · <a href="/spotify/disconnect" style="color:var(--text-muted);font-size:0.75rem;">Bağlantıyı kes</a></div>
-                            </div>
-                        </div>`;
-                    return;
-                }
-
-                const pct = data.duration ? Math.round((data.progress / data.duration) * 100) : 0;
-                el.innerHTML = `
-                    <div class="spotify-widget">
-                        <img class="spotify-art" src="${escapeHtml(data.album_art)}" alt="kapak" loading="lazy" />
-                        <div class="spotify-info">
-                            <div class="spotify-title">${escapeHtml(data.title)}</div>
-                            <div class="spotify-artist">${escapeHtml(data.artist)}</div>
-                            <div class="spotify-progress"><div class="spotify-progress-bar" style="width:${pct}%"></div></div>
-                        </div>
-                    </div>`;
+                if (seq !== musicSeq || source !== musicSource) return;
+                if (source === 'youtube') renderYoutube(data); else renderSpotify(data);
             } catch {}
+        }
+
+        function renderSpotify(data) {
+            if (!data.connected) {
+                setMusicHtml(`
+                    <div class="spotify-widget music-src-spotify" style="flex-direction:column;align-items:flex-start;gap:8px;">
+                        <p style="color:var(--text-secondary);font-size:0.88rem;">Spotify bağlı değil</p>
+                        <a href="/spotify/login" class="spotify-btn">🎵 Bağlan</a>
+                    </div>`);
+                return;
+            }
+            if (!data.playing) {
+                setMusicHtml(`
+                    <div class="spotify-widget music-src-spotify">
+                        <span style="font-size:2rem">🎵</span>
+                        <div class="spotify-info">
+                            <div class="spotify-title">Şu an çalmıyor</div>
+                            <div class="spotify-artist">Spotify · <a href="/spotify/disconnect" style="color:var(--text-muted);font-size:0.75rem;">Bağlantıyı kes</a></div>
+                        </div>
+                    </div>`);
+                return;
+            }
+            const pct = data.duration ? Math.round((data.progress / data.duration) * 100) : 0;
+            setMusicHtml(`
+                <div class="spotify-widget music-src-spotify">
+                    <img class="spotify-art" src="${escapeHtml(data.album_art)}" alt="kapak" loading="lazy" />
+                    <div class="spotify-info">
+                        <div class="spotify-title">${escapeHtml(data.title)}</div>
+                        <div class="spotify-artist">${escapeHtml(data.artist)}</div>
+                        <div class="spotify-progress"><div class="spotify-progress-bar" style="width:${pct}%"></div></div>
+                    </div>
+                </div>`);
+        }
+
+        function renderYtForm() {
+            const cur = escapeHtml(appData.listenbrainz_user || '');
+            setMusicHtml(`
+                <form class="spotify-widget music-src-youtube yt-form" onsubmit="saveListenBrainz(event)">
+                    <div class="spotify-info">
+                        <div class="spotify-title">YouTube Music</div>
+                        <div class="spotify-artist">ListenBrainz kullanıcı adını gir
+                            <span class="yt-help" title="Tarayıcına Web Scrobbler eklentisini kur ve ListenBrainz hesabına bağla. YouTube Music'te çalan şarkı burada görünür.">?</span></div>
+                        <div class="yt-form-row">
+                            <input id="lb-user" class="yt-input" maxlength="64" placeholder="kullanıcı adı" value="${cur}" autocomplete="off" required />
+                            <button type="submit" class="spotify-btn">Kaydet</button>
+                        </div>
+                    </div>
+                </form>`);
+        }
+
+        async function saveListenBrainz(e) {
+            e.preventDefault();
+            const username = document.getElementById('lb-user').value.trim();
+            if (!username) return;
+            const res = await apiFetch('/api/music/listenbrainz', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username})
+            });
+            if (!res) return;
+            appData.listenbrainz_user = res.listenbrainz_user;
+            ytEditing = false;
+            musicHtml = '';
+            setMusicHtml(`<div class="spotify-widget music-src-youtube"><span class="yt-eq"><i></i><i></i><i></i></span>
+                <div class="spotify-info"><div class="spotify-title">Bağlanıyor…</div><div class="spotify-artist">YouTube Music</div></div></div>`);
+            refreshMusic();
+        }
+
+        function editListenBrainz() {
+            ytEditing = true;
+            musicHtml = '';
+            renderYtForm();
+            const inp = document.getElementById('lb-user');
+            if (inp) { inp.focus(); inp.select(); }
+        }
+
+        function renderYoutube(data) {
+            if (!data.connected) { renderYtForm(); return; }
+            const change = `<a href="#" onclick="editListenBrainz();return false;" class="yt-change">Değiştir</a>`;
+            if (data.error === 'not_found') {
+                setMusicHtml(`
+                    <div class="spotify-widget music-src-youtube">
+                        <span style="font-size:2rem">🔎</span>
+                        <div class="spotify-info">
+                            <div class="spotify-title">Kullanıcı bulunamadı</div>
+                            <div class="spotify-artist">ListenBrainz: ${escapeHtml(data.user)} · ${change}</div>
+                        </div>
+                    </div>`);
+                return;
+            }
+            if (!data.playing) {
+                setMusicHtml(`
+                    <div class="spotify-widget music-src-youtube">
+                        <span style="font-size:2rem">🎵</span>
+                        <div class="spotify-info">
+                            <div class="spotify-title">Şu an çalmıyor</div>
+                            <div class="spotify-artist">YouTube Music · ${change}</div>
+                        </div>
+                    </div>`);
+                return;
+            }
+            const art = data.album_art
+                ? `<img class="spotify-art yt-art" src="${escapeHtml(data.album_art)}" alt="kapak" loading="lazy" />`
+                : `<span class="spotify-art yt-art yt-art-empty">♪</span>`;
+            setMusicHtml(`
+                <div class="spotify-widget music-src-youtube">
+                    ${art}
+                    <div class="spotify-info">
+                        <div class="spotify-title">${escapeHtml(data.title)}</div>
+                        <div class="spotify-artist">${escapeHtml(data.artist)}</div>
+                        <div class="yt-live"><span class="yt-eq"><i></i><i></i><i></i></span> YouTube Music'te çalıyor</div>
+                    </div>
+                </div>`);
         }
 
         // ── Calendar ───────────────────────────────────────────────────────────
@@ -1597,7 +1764,8 @@
         function escapeHtml(str) {
             const div = document.createElement('div');
             div.textContent = String(str || '');
-            return div.innerHTML;
+            // Öznitelik içinde (src="...", value="...") de güvenli olsun
+            return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
         init();
