@@ -866,9 +866,11 @@
         function renderBookmarks() {
             const list = document.getElementById('bookmarks-list');
             const bookmarks = appData.bookmarks || [];
+            // Yalnızca http(s) bağlantıları tıklanabilir; ikon da metin olarak basılır
+            const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '#';
             list.innerHTML = bookmarks.map((b, i) => `
-                <a href="${escapeHtml(b.url)}" target="_blank" class="bookmark-item">
-                    <span class="bookmark-icon">${b.icon || '🔗'}</span>
+                <a href="${escapeHtml(safeUrl(b.url))}" target="_blank" rel="noopener noreferrer" class="bookmark-item">
+                    <span class="bookmark-icon">${escapeHtml(b.icon || '🔗')}</span>
                     <div>
                         <div class="bookmark-name">${escapeHtml(b.name)}</div>
                         <div class="bookmark-url">${escapeHtml(b.url.replace(/https?:\/\//, '').replace(/\/$/, ''))}</div>
@@ -881,8 +883,9 @@
         function addBookmark() {
             const icon = document.getElementById('bm-icon').value.trim() || '🔗';
             const name = document.getElementById('bm-name').value.trim();
-            const url  = document.getElementById('bm-url').value.trim();
+            let url    = document.getElementById('bm-url').value.trim();
             if (!name || !url) { showToast('İsim ve URL zorunludur.', 'error'); return; }
+            if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
             appData.bookmarks = [...(appData.bookmarks || []), { icon, name, url }];
             document.getElementById('bm-icon').value = '';
             document.getElementById('bm-name').value = '';

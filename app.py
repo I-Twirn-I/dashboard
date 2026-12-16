@@ -1,6 +1,10 @@
 import copy
+import hashlib
 import json
 import os
+import re
+import secrets
+from datetime import timedelta
 import sqlite3
 import urllib.request
 import urllib.parse
@@ -9,7 +13,7 @@ import base64
 import time
 from collections import defaultdict
 from functools import wraps
-from flask import Flask, jsonify, request, render_template, redirect, url_for
+from flask import Flask, jsonify, request, render_template, redirect, url_for, session
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -79,7 +83,40 @@ SPOTIFY_REDIRECT_URI  = os.environ.get('SPOTIFY_REDIRECT_URI', 'http://localhost
 SPOTIFY_SCOPES        = 'user-read-currently-playing user-read-playback-state'
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'change-this-before-deploying')
+
+# ── Gizli anahtar ve çerezler ──────────────────────────────────────────────────
+# Eskiden SECRET_KEY yoksa herkesin bildiği sabit bir anahtar kullanılıyordu; onu
+# bilen biri oturum çerezi üretip herhangi bir hesaba girebilirdi. Artık anahtar
+# yoksa her açılışta rastgele bir anahtar üretilir (güvenli, ama sunucu yeniden
+# başlayınca oturumlar kapanır). Kalıcı oturum için ortamda SECRET_KEY tanımlayın.
+_KNOWN_WEAK_KEYS = {'', 'change-this-before-deploying', 'guclu-bir-rastgele-anahtar-buraya'}
+_secret = os.environ.get('SECRET_KEY', '')
+if _secret in _KNOWN_WEAK_KEYS or len(_secret) < 16:
+    _secret = secrets.token_hex(32)
+    print('UYARI: SECRET_KEY tanımlı değil ya da zayıf; geçici rastgele anahtar kullanılıyor. '
+          'Sunucu her yeniden başladığında oturumlar kapanır. Ortama güçlü bir SECRET_KEY ekleyin.', flush=True)
+app.secret_key = _secret
+
+IS_PROD = USE_PG or bool(os.environ.get('RENDER'))  # Render https üzerinden sunar
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',       # başka sitelerden gelen POST'lara çerez gitmez (CSRF)
+    SESSION_COOKIE_SECURE=IS_PROD,
+    REMEMBER_COOKIE_HTTPONLY=True,
+    REMEMBER_COOKIE_SAMESITE='Lax',
+    REMEMBER_COOKIE_SECURE=IS_PROD,
+    REMEMBER_COOKIE_DURATION=timedelta(days=30),
+    MAX_CONTENT_LENGTH=256 * 1024,       # tek istekte en fazla 256 KB
+)
+
+MIN_PASSWORD_LEN = 8
+SECURITY_QUESTIONS = [
+    'İlk evcil hayvanınızın adı neydi?',
+    'Annenizin kızlık soyadı nedir?',
+    'İlk öğretmeninizin adı neydi?',
+    'Doğduğunuz şehir neresi?',
+    'En sevdiğiniz film nedir?',
+]
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -127,6 +164,17 @@ def _client_date(body):
 
 # ── Rate limiting ──────────────────────────────────────────────────────────────
 
+def _client_ip():
+    """Render'da uygulama proxy arkasında: remote_addr herkes için proxy'nin
+    adresi olur. Proxy'nin eklediği en sağdaki X-Forwarded-For değeri gerçek
+    istemcidir (istemci kendi başlığını ekleyebilir ama en sağı değiştiremez)."""
+    if IS_PROD:
+        fwd = request.headers.get('X-Forwarded-For', '')
+        if fwd:
+            return fwd.split(',')[-1].strip()
+    return request.remote_addr or '?'
+
+
 _rate_store = defaultdict(list)
 _rate_store_last_cleanup = [time.time()]
 
@@ -142,16 +190,68 @@ def rate_limit(max_requests=30, window=60):
     def decorator(f):
         @wraps(f)
         def wrapper(*args, **kwargs):
-            ip = request.remote_addr
+            # Sayaç IP + uç nokta başına: eskiden tüm uç noktalar tek sayacı
+            # paylaşıyordu (not kaydetmek giriş hakkını da tüketiyordu).
+            key = f'{_client_ip()}|{f.__name__}'
             now = time.time()
             _cleanup_rate_store()
-            _rate_store[ip] = [t for t in _rate_store[ip] if now - t < window]
-            if len(_rate_store[ip]) >= max_requests:
+            _rate_store[key] = [t for t in _rate_store[key] if now - t < window]
+            if len(_rate_store[key]) >= max_requests:
                 return jsonify({'error': 'Çok fazla istek. Lütfen bekleyin.'}), 429
-            _rate_store[ip].append(now)
+            _rate_store[key].append(now)
             return f(*args, **kwargs)
         return wrapper
     return decorator
+
+
+# ── Hatalı deneme sınırı (şifre / güvenlik cevabı tahminine karşı) ─────────────
+# Tek gunicorn worker'ı çalıştığı için (Procfile) bellekte tutmak yeterli.
+
+_fail_store = defaultdict(list)
+
+def _failures(key, window):
+    now = time.time()
+    _fail_store[key] = [t for t in _fail_store[key] if now - t < window]
+    if not _fail_store[key]:
+        del _fail_store[key]
+        return 0
+    return len(_fail_store[key])
+
+def _record_failure(key):
+    _fail_store[key].append(time.time())
+
+def _clear_failures(key):
+    _fail_store.pop(key, None)
+
+LOGIN_MAX_FAILS, LOGIN_WINDOW = 5, 15 * 60
+RESET_MAX_FAILS, RESET_WINDOW = 5, 30 * 60
+LOCKED_MSG = 'Çok fazla hatalı deneme. Lütfen {} dakika sonra tekrar dene.'
+
+
+def _decoy_question(username):
+    """Olmayan kullanıcılar için de soru göster: hangi hesapların var olduğu
+    sızmasın. Aynı kullanıcı adı hep aynı soruyu alır."""
+    h = int(hashlib.sha256(username.lower().encode()).hexdigest(), 16)
+    return SECURITY_QUESTIONS[h % len(SECURITY_QUESTIONS)]
+
+
+# ── Girdi temizleme ────────────────────────────────────────────────────────────
+
+def _text(value, limit):
+    return str(value or '').strip()[:limit]
+
+
+def _clean_url(url):
+    """Yalnızca http(s) bağlantılarına izin ver (javascript: vb. engellenir)."""
+    url = _text(url, 500)
+    if not url:
+        return None
+    if not re.match(r'^https?://', url, re.I):
+        url = 'https://' + url
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme.lower() not in ('http', 'https') or not parsed.netloc or ' ' in parsed.netloc:
+        return None
+    return url
 
 
 # ── Database init ──────────────────────────────────────────────────────────────
@@ -299,24 +399,32 @@ def clear_spotify_tokens():
 # ── Auth routes ────────────────────────────────────────────────────────────────
 
 @app.route('/login', methods=['GET', 'POST'])
+@rate_limit(30, 60)
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('index'))
     error = None
     registered = request.args.get('registered')
     if request.method == 'POST':
-        username = request.form.get('username', '').strip()
-        password = request.form.get('password', '')
-        with Db() as db:
-            row = db.execute('SELECT * FROM users WHERE username = ?', (username,)).fetchone()
-        if row and check_password_hash(row['password_hash'], password):
-            login_user(User(row['id'], row['username'], row['email']), remember=True)
-            return redirect(url_for('index'))
-        error = 'Kullanıcı adı veya şifre hatalı.'
+        username = _text(request.form.get('username'), 64)
+        password = request.form.get('password', '')[:256]
+        key = 'login:' + username.lower()
+        if _failures(key, LOGIN_WINDOW) >= LOGIN_MAX_FAILS:
+            error = LOCKED_MSG.format(LOGIN_WINDOW // 60)
+        else:
+            with Db() as db:
+                row = db.execute('SELECT * FROM users WHERE username = ?', (username,)).fetchone()
+            if row and check_password_hash(row['password_hash'], password):
+                _clear_failures(key)
+                login_user(User(row['id'], row['username'], row['email']), remember=True)
+                return redirect(url_for('index'))
+            _record_failure(key)
+            error = 'Kullanıcı adı veya şifre hatalı.'
     return render_template('login.html', error=error, registered=registered)
 
 
 @app.route('/register', methods=['GET', 'POST'])
+@rate_limit(10, 60)
 def register():
     if current_user.is_authenticated:
         return redirect(url_for('index'))
@@ -327,11 +435,13 @@ def register():
         password = request.form.get('password', '')
         sec_q    = request.form.get('security_question', '').strip()
         sec_a    = request.form.get('security_answer', '').strip().lower()
-        if len(username) < 3:
-            error = 'Kullanıcı adı en az 3 karakter olmalı.'
-        elif len(password) < 6:
-            error = 'Şifre en az 6 karakter olmalı.'
-        elif not sec_q or not sec_a:
+        if not re.fullmatch(r'[\w.\-]{3,32}', username):
+            error = 'Kullanıcı adı 3–32 karakter olmalı (harf, rakam, . _ -).'
+        elif not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email) or len(email) > 254:
+            error = 'Geçerli bir e-posta adresi gir.'
+        elif not (MIN_PASSWORD_LEN <= len(password) <= 256):
+            error = f'Şifre en az {MIN_PASSWORD_LEN} karakter olmalı.'
+        elif sec_q not in SECURITY_QUESTIONS or not sec_a or len(sec_a) > 100:
             error = 'Güvenlik sorusu ve cevabı zorunludur.'
         else:
             try:
@@ -357,7 +467,11 @@ def logout():
 
 
 @app.route('/forgot-password', methods=['GET', 'POST'])
+@rate_limit(15, 60)
 def forgot_password():
+    """Güvenlik sorusuyla sıfırlama. Hangi kullanıcı adlarının var olduğunu
+    ele vermez (olmayanlara da sabit bir 'yem' soru gösterilir) ve hesap başına
+    RESET_MAX_FAILS yanlış cevaptan sonra RESET_WINDOW boyunca kilitlenir."""
     if current_user.is_authenticated:
         return redirect(url_for('index'))
     error = None
@@ -367,44 +481,41 @@ def forgot_password():
 
     if request.method == 'POST':
         step = request.form.get('step', '1')
-        username = request.form.get('username', '').strip()
+        username = _text(request.form.get('username'), 64)
+        if not username:
+            return render_template('forgot_password.html', question=None, username=None,
+                                   error='Kullanıcı adı gir.', success=None)
+        key = 'reset:' + username.lower()
+        with Db() as db:
+            row = db.execute('SELECT security_question, security_answer_hash FROM users WHERE username = ?',
+                             (username,)).fetchone()
+        has_question = bool(row and row['security_question'] and row['security_answer_hash'])
+        question = row['security_question'] if has_question else _decoy_question(username)
 
-        if step == '1':
-            with Db() as db:
-                row = db.execute('SELECT security_question FROM users WHERE username = ?', (username,)).fetchone()
-            if not row:
-                error = 'Kullanıcı bulunamadı.'
-                username = None
-            elif not row['security_question']:
-                error = 'Bu hesap için güvenlik sorusu tanımlanmamış.'
-                username = None
-            else:
-                question = row['security_question']
-
+        if _failures(key, RESET_WINDOW) >= RESET_MAX_FAILS:
+            error = LOCKED_MSG.format(RESET_WINDOW // 60)
         elif step == '2':
-            answer   = request.form.get('answer', '').strip().lower()
+            answer   = request.form.get('answer', '').strip().lower()[:100]
             new_pw   = request.form.get('new_password', '')
             confirm  = request.form.get('confirm_password', '')
-            with Db() as db:
-                row = db.execute('SELECT security_question, security_answer_hash FROM users WHERE username = ?', (username,)).fetchone()
-            if not row:
-                error = 'Kullanıcı bulunamadı.'
-            elif len(new_pw) < 6:
-                error = 'Yeni şifre en az 6 karakter olmalı.'
-                question = row['security_question']
+            if not (MIN_PASSWORD_LEN <= len(new_pw) <= 256):
+                error = f'Yeni şifre en az {MIN_PASSWORD_LEN} karakter olmalı.'
             elif new_pw != confirm:
                 error = 'Şifreler eşleşmiyor.'
-                question = row['security_question']
-            elif not row['security_answer_hash'] or not check_password_hash(row['security_answer_hash'], answer):
-                error = 'Güvenlik sorusu cevabı yanlış.'
-                question = row['security_question']
+            elif not has_question or not check_password_hash(row['security_answer_hash'], answer):
+                _record_failure(key)
+                left = RESET_MAX_FAILS - _failures(key, RESET_WINDOW)
+                error = 'Cevap yanlış.' + (f' {left} deneme hakkın kaldı.' if left > 0 else '')
             else:
                 with Db() as db:
                     db.execute('UPDATE users SET password_hash = ? WHERE username = ?',
                                (generate_password_hash(new_pw), username))
                     db.commit()
+                _clear_failures(key)
+                _clear_failures('login:' + username.lower())
                 success = 'Şifre başarıyla sıfırlandı.'
                 username = None
+                question = None
 
     return render_template('forgot_password.html', question=question, username=username, error=error, success=success)
 
@@ -418,16 +529,21 @@ def change_password():
         current_pw = request.form.get('current_password', '')
         new_pw     = request.form.get('new_password', '')
         confirm_pw = request.form.get('confirm_password', '')
-        if len(new_pw) < 6:
-            error = 'Yeni şifre en az 6 karakter olmalı.'
+        key = f'chpw:{current_user.id}'
+        if _failures(key, LOGIN_WINDOW) >= LOGIN_MAX_FAILS:
+            error = LOCKED_MSG.format(LOGIN_WINDOW // 60)
+        elif not (MIN_PASSWORD_LEN <= len(new_pw) <= 256):
+            error = f'Yeni şifre en az {MIN_PASSWORD_LEN} karakter olmalı.'
         elif new_pw != confirm_pw:
             error = 'Yeni şifreler eşleşmiyor.'
         else:
             with Db() as db:
                 row = db.execute('SELECT password_hash FROM users WHERE id = ?', (current_user.id,)).fetchone()
             if not row or not check_password_hash(row['password_hash'], current_pw):
+                _record_failure(key)
                 error = 'Mevcut şifre hatalı.'
             else:
+                _clear_failures(key)
                 with Db() as db:
                     db.execute('UPDATE users SET password_hash = ? WHERE id = ?',
                                (generate_password_hash(new_pw), current_user.id))
@@ -457,9 +573,9 @@ def get_data():
 @rate_limit(30, 60)
 def add_todo():
     body = request.get_json(silent=True)
-    if not body or not body.get('text', '').strip():
+    text = _text((body or {}).get('text'), 300)
+    if not text:
         return jsonify({'error': 'Görev metni boş olamaz.'}), 400
-    text = body['text'].strip()
     priority = body.get('priority', 'medium')
     if priority not in ('low', 'medium', 'high'):
         priority = 'medium'
@@ -514,7 +630,9 @@ def save_notes():
     body = request.get_json(silent=True)
     if body is None:
         return jsonify({'error': 'Geçersiz istek.'}), 400
-    notes = body.get('notes', '')
+    notes = str(body.get('notes', ''))
+    if len(notes) > 20000:
+        return jsonify({'error': 'Not çok uzun (en fazla 20.000 karakter).'}), 400
     atomic_update(lambda data: data.update({'notes': notes}))
     return jsonify({'ok': True})
 
@@ -523,11 +641,16 @@ def save_notes():
 @login_required
 @rate_limit(20, 60)
 def add_bookmark():
-    body = request.get_json(silent=True)
-    if not body or not body.get('name') or not body.get('url'):
-        return jsonify({'error': 'İsim ve URL zorunludur.'}), 400
+    body = request.get_json(silent=True) or {}
+    name = _text(body.get('name'), 60)
+    url = _clean_url(body.get('url'))
+    if not name or not url:
+        return jsonify({'error': 'Geçerli bir isim ve http(s) bağlantısı gir.'}), 400
+    bookmark = {'icon': _text(body.get('icon'), 8) or '🔗', 'name': name, 'url': url}
     def _add(data):
-        data['bookmarks'].append(body)
+        if len(data['bookmarks']) >= 60:
+            return
+        data['bookmarks'].append(bookmark)
     data = atomic_update(_add)
     return jsonify(data['bookmarks'])
 
@@ -565,9 +688,9 @@ def toggle_theme():
 @login_required
 def update_city():
     body = request.get_json(silent=True)
-    if not body or not body.get('city', '').strip():
+    city = _text((body or {}).get('city'), 80)
+    if not city:
         return jsonify({'error': 'Şehir adı boş olamaz.'}), 400
-    city = body['city'].strip()
     atomic_update(lambda data: data.update({'city': city}))
     return jsonify({'ok': True})
 
@@ -578,7 +701,7 @@ def save_card_order():
     body = request.get_json(silent=True)
     if not body or not isinstance(body.get('order'), list):
         return jsonify({'error': 'Geçersiz sıralama.'}), 400
-    order = body['order']
+    order = [k for k in body['order'] if isinstance(k, str) and re.fullmatch(r'[a-z_]{1,20}', k)][:20]
     atomic_update(lambda data: data.update({'card_order': order}))
     return jsonify({'ok': True})
 
@@ -589,18 +712,21 @@ def save_card_order():
 @login_required
 @rate_limit(20, 60)
 def add_reminder():
-    body = request.get_json(silent=True)
-    if not body or not body.get('title', '').strip() or not body.get('time', '').strip():
-        return jsonify({'error': 'Başlık ve saat zorunludur.'}), 400
+    body = request.get_json(silent=True) or {}
+    title = _text(body.get('title'), 120)
+    when = _text(body.get('time'), 5)
+    if not title or not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', when):
+        return jsonify({'error': 'Başlık ve geçerli bir saat (SS:DD) zorunludur.'}), 400
+    repeat = body.get('repeat') if body.get('repeat') in ('daily', 'once') else 'daily'
     def _add(data):
         if 'reminders' not in data:
             data['reminders'] = []
         new_id = max((r['id'] for r in data['reminders']), default=0) + 1
         data['reminders'].append({
             'id': new_id,
-            'title': body['title'].strip(),
-            'time': body['time'].strip(),
-            'repeat': body.get('repeat', 'daily'),
+            'title': title,
+            'time': when,
+            'repeat': repeat,
             'active': True,
         })
     data = atomic_update(_add)
@@ -634,17 +760,20 @@ def toggle_reminder(reminder_id):
 @login_required
 @rate_limit(20, 60)
 def add_habit():
-    body = request.get_json(silent=True)
-    if not body or not body.get('name', '').strip():
+    body = request.get_json(silent=True) or {}
+    name = _text(body.get('name'), 60)
+    if not name:
         return jsonify({'error': 'Alışkanlık adı zorunludur.'}), 400
     def _add(data):
         if 'habits' not in data:
             data['habits'] = []
+        if len(data['habits']) >= 30:
+            return
         new_id = max((h['id'] for h in data['habits']), default=0) + 1
         data['habits'].append({
             'id': new_id,
-            'name': body['name'].strip(),
-            'emoji': body.get('emoji', '✅'),
+            'name': name,
+            'emoji': _text(body.get('emoji'), 8) or '✅',
             'checks': {},
         })
     data = atomic_update(_add)
@@ -714,10 +843,10 @@ def add_pomo_session():
 @rate_limit(60, 60)
 def save_calendar_note():
     body = request.get_json(silent=True)
-    if not body or 'date' not in body:
-        return jsonify({'error': 'Tarih zorunludur.'}), 400
-    date_str = body['date'].strip()
-    note_text = body.get('note', '').strip()
+    date_str = _text((body or {}).get('date'), 10)
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date_str):
+        return jsonify({'error': 'Geçerli bir tarih (YYYY-AA-GG) zorunludur.'}), 400
+    note_text = _text(body.get('note'), 1000)
     def _save(data):
         if 'calendar_notes' not in data:
             data['calendar_notes'] = {}
@@ -934,11 +1063,14 @@ def get_weather():
 @app.route('/spotify/login')
 @login_required
 def spotify_login():
+    # state: dönüşte aynı tarayıcıdan başlatıldığını doğrular (OAuth CSRF'e karşı)
+    session['spotify_state'] = secrets.token_urlsafe(24)
     params = urllib.parse.urlencode({
         'client_id':     SPOTIFY_CLIENT_ID,
         'response_type': 'code',
         'redirect_uri':  SPOTIFY_REDIRECT_URI,
         'scope':         SPOTIFY_SCOPES,
+        'state':         session['spotify_state'],
     })
     return redirect(f'https://accounts.spotify.com/authorize?{params}')
 
@@ -954,6 +1086,9 @@ def spotify_disconnect():
 @login_required
 def spotify_callback():
     code = request.args.get('code')
+    expected = session.pop('spotify_state', None)
+    if not expected or not secrets.compare_digest(expected, request.args.get('state', '')):
+        return 'Hata: geçersiz Spotify yanıtı (state uyuşmuyor). Tekrar bağlanmayı dene.', 400
     if not code:
         return 'Hata: kod alınamadı', 400
 
