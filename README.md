@@ -19,6 +19,7 @@ Kişisel kullanım için geliştirilmiş, tek sayfadan oluşan bir **fullstack d
 | 🍅 **Pomodoro** | Çalışma/mola zamanlayıcısı; istatistikler hesaba kaydedilir (her cihazda aynı), son 7 günün çubuk grafiği |
 | 🔥 **Alışkanlıklar** | Günlük alışkanlık takibi, seri (streak) sayacı, son 7 günü geriye dönük işaretleme, 12 haftalık ısı haritası |
 | 🪵 **Gece Masası teması** | Dokulu masa üstü görünümü (ahşap, kağıt, spiralli masa takvimi, çizgili defter); lamba ışığı günün saatine göre değişir |
+| ◈ **Tasarım paneli** | ⋯ menüsünden kart çerçevesi, ekran çerçevesi (neon, duman, kızıl, altın), arka plan (ahşap, granit, geçişli, yıldızlı) ve kart yüzeyi (doku, buzlu cam, mürekkep, kömür mat) seçimi |
 | 📈 **Piyasalar** | Döviz, kripto ve altın fiyatları |
 | 🎵 **Spotify** | Spotify entegrasyonu ile müzik kontrolü |
 | 👋 **Kişiselleştirilmiş Karşılama** | Kullanıcı adına ve günün saatine göre dinamik karşılama mesajı (günaydın / iyi günler / iyi akşamlar / iyi geceler) |
@@ -37,6 +38,38 @@ Kişisel kullanım için geliştirilmiş, tek sayfadan oluşan bir **fullstack d
 
 **Veritabanı**
 - PostgreSQL
+
+---
+
+## 📁 Dosya düzeni
+
+```
+app.py                 Flask sunucusu ve API
+templates/index.html   Ana sayfa (yalnızca HTML iskeleti)
+static/desk.css        Tüm stiller (temalar, tasarım paneli)
+static/js/             Sayfanın JavaScript'i, bölüm bölüm:
+  core.js              ortak durum, API yardımcıları, init()
+  clock-weather.js     saat, selamlama, hava durumu, tema
+  tasks.js             yapılacaklar, notlar, kısayollar
+  pomodoro.js          pomodoro ve göreve bağlama
+  reminders.js         hatırlatıcılar
+  habits.js            alışkanlıklar
+  calendar.js          takvim ve pazar özeti
+  music.js             Spotify / YouTube Music, kapak ışığı
+  rates.js             piyasalar ve EUR/TRY grafiği
+  ui.js                düzen, kurulum, tasarım paneli, emoji seçici, ⋯ menüsü (en son yüklenir, init() çağırır)
+tests/                 Testler
+```
+
+CSS veya JS değiştirdiğinde `templates/index.html` başındaki `{% set v = '…' %}` sayısını artır: tarayıcılar eski dosyayı önbellekten göstermesin.
+
+## 🧪 Testler
+
+```
+python tests/run_all.py        # hepsi; -v ile ayrıntılı
+```
+
+Her test kendi geçici klasöründe boş bir SQLite veritabanıyla çalışır; `DATABASE_URL` her zaman kaldırılır, yani testler canlı veritabanına dokunmaz.
 
 ---
 
