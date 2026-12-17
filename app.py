@@ -18,7 +18,7 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, login_
 from werkzeug.security import generate_password_hash, check_password_hash
 
 # ── Database backend seçimi ────────────────────────────────────────────────────
-# Render'da DATABASE_URL set edilirse PostgreSQL, yoksa SQLite kullanılır.
+# DATABASE_URL tanımlıysa (Vercel'de) PostgreSQL, yoksa yerelde SQLite kullanılır.
 
 DATABASE_URL = os.environ.get('DATABASE_URL', '')
 if DATABASE_URL.startswith('postgres://'):
@@ -97,7 +97,8 @@ if _secret in _KNOWN_WEAK_KEYS or len(_secret) < 16:
           'Sunucu her yeniden başladığında oturumlar kapanır. Ortama güçlü bir SECRET_KEY ekleyin.', flush=True)
 app.secret_key = _secret
 
-IS_PROD = USE_PG or bool(os.environ.get('RENDER'))  # Render https üzerinden sunar
+# Vercel (ve eski Render kurulumu) https üzerinden sunar: çerezler yalnızca https ile gitsin.
+IS_PROD = USE_PG or bool(os.environ.get('VERCEL') or os.environ.get('RENDER'))
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',       # başka sitelerden gelen POST'lara çerez gitmez (CSRF)
@@ -152,7 +153,7 @@ HABIT_EDIT_DAYS = 7
 
 def _client_date(body):
     """İstemcinin yerel tarihini (YYYY-MM-DD) doğrular; yoksa sunucu tarihi.
-    Render UTC'de çalıştığı için gece yarısı Türkiye saatiyle kayma olmasın diye
+    Sunucu UTC'de çalıştığı için gece yarısı Türkiye saatiyle kayma olmasın diye
     tarihi tarayıcı gönderir. Bugünden en fazla 1 gün ileri, HABIT_EDIT_DAYS geri."""
     from datetime import date, timedelta
     today = date.today()
@@ -169,7 +170,7 @@ def _client_date(body):
 # ── Rate limiting ──────────────────────────────────────────────────────────────
 
 def _client_ip():
-    """Render'da uygulama proxy arkasında: remote_addr herkes için proxy'nin
+    """Canlıda (Vercel) uygulama proxy arkasında: remote_addr herkes için proxy'nin
     adresi olur. Proxy'nin eklediği en sağdaki X-Forwarded-For değeri gerçek
     istemcidir (istemci kendi başlığını ekleyebilir ama en sağı değiştiremez)."""
     if IS_PROD:
@@ -209,26 +210,30 @@ def rate_limit(max_requests=30, window=60):
 
 
 # ── Hatalı deneme sınırı (şifre / güvenlik cevabı tahminine karşı) ─────────────
-# Tek gunicorn worker'ı çalıştığı için (Procfile) bellekte tutmak yeterli.
-
-_fail_store = defaultdict(list)
-
-def _failures(key, window):
-    now = time.time()
-    _fail_store[key] = [t for t in _fail_store[key] if now - t < window]
-    if not _fail_store[key]:
-        del _fail_store[key]
-        return 0
-    return len(_fail_store[key])
-
-def _record_failure(key):
-    _fail_store[key].append(time.time())
-
-def _clear_failures(key):
-    _fail_store.pop(key, None)
+# Veritabanında tutulur: Vercel her isteği ayrı, kısa ömürlü kopyalarda çalıştırır;
+# bellekteki bir sayaç kopyalar arasında bölünür ve her soğuk başlangıçta sıfırlanırdı.
 
 LOGIN_MAX_FAILS, LOGIN_WINDOW = 5, 15 * 60
 RESET_MAX_FAILS, RESET_WINDOW = 5, 30 * 60
+_FAIL_KEEP = max(LOGIN_WINDOW, RESET_WINDOW)
+
+def _failures(key, window):
+    with Db() as db:
+        row = db.execute('SELECT COUNT(*) AS n FROM login_failures WHERE fkey = ? AND ts > ?',
+                         (key, time.time() - window)).fetchone()
+    return int(row['n']) if row else 0
+
+def _record_failure(key):
+    now = time.time()
+    with Db() as db:
+        db.execute('INSERT INTO login_failures (fkey, ts) VALUES (?, ?)', (key, now))
+        db.execute('DELETE FROM login_failures WHERE ts < ?', (now - _FAIL_KEEP,))  # eskileri süpür
+        db.commit()
+
+def _clear_failures(key):
+    with Db() as db:
+        db.execute('DELETE FROM login_failures WHERE fkey = ?', (key,))
+        db.commit()
 LOCKED_MSG = 'Çok fazla hatalı deneme. Lütfen {} dakika sonra tekrar dene.'
 
 
@@ -276,6 +281,13 @@ def init_db():
                 security_answer_hash  TEXT DEFAULT ''
             )
         ''')
+        db.execute('''
+            CREATE TABLE IF NOT EXISTS login_failures (
+                fkey TEXT NOT NULL,
+                ts   DOUBLE PRECISION NOT NULL
+            )
+        ''')
+        db.execute('CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures (fkey, ts)')
         db.commit()
         # Mevcut veritabanına sütun ekle (migration)
         for col, typedef in [
@@ -1114,7 +1126,7 @@ def fetch_weather_openmeteo(city):
 @login_required
 @rate_limit(10, 60)
 def get_weather():
-    city = request.args.get('city', 'Istanbul')
+    city = _text(request.args.get('city'), 80) or 'Istanbul'
     now  = time.time()
 
     if city in weather_cache and now - weather_cache[city]['time'] < 600:
@@ -1124,6 +1136,8 @@ def get_weather():
     for fetcher in (fetch_weather_openmeteo, fetch_weather_data):
         try:
             result = fetcher(city)
+            if len(weather_cache) > 200:   # rastgele şehir adlarıyla bellek şişmesin
+                weather_cache.clear()
             weather_cache[city] = {'data': result, 'time': now}
             return jsonify(result)
         except Exception as e:
@@ -1188,8 +1202,11 @@ def spotify_callback():
             'Content-Type':  'application/x-www-form-urlencoded',
         }
     )
-    with urllib.request.urlopen(req) as res:
-        tokens = json.loads(res.read().decode())
+    try:
+        with urllib.request.urlopen(req, timeout=10) as res:
+            tokens = json.loads(res.read().decode())
+    except Exception:
+        return 'Spotify şu an yanıt vermedi. Biraz sonra tekrar bağlanmayı dene.', 502
 
     set_spotify_tokens(tokens['access_token'], tokens.get('refresh_token', ''))
     return redirect('/')
@@ -1216,7 +1233,7 @@ def refresh_spotify_token():
                 'Content-Type':  'application/x-www-form-urlencoded',
             }
         )
-        with urllib.request.urlopen(req) as res:
+        with urllib.request.urlopen(req, timeout=10) as res:
             new_tokens = json.loads(res.read().decode())
         set_spotify_tokens(
             new_tokens['access_token'],
@@ -1229,7 +1246,7 @@ def refresh_spotify_token():
 
 @app.route('/api/spotify')
 @login_required
-def get_spotify():
+def get_spotify(_retried=False):
     token = get_spotify_tokens().get('access_token', '')
     if not token:
         return jsonify({'connected': False})
@@ -1239,7 +1256,7 @@ def get_spotify():
             'https://api.spotify.com/v1/me/player/currently-playing',
             headers={'Authorization': f'Bearer {token}'}
         )
-        with urllib.request.urlopen(req) as res:
+        with urllib.request.urlopen(req, timeout=8) as res:
             if res.status == 204:
                 return jsonify({'connected': True, 'playing': False})
             data = json.loads(res.read().decode())
@@ -1256,8 +1273,9 @@ def get_spotify():
         })
     except urllib.error.HTTPError as e:
         if e.code == 401:
-            if refresh_spotify_token():
-                return get_spotify()
+            # Yenilenen jeton da reddedilirse tekrar denemeyiz (sonsuz döngü olmasın).
+            if not _retried and refresh_spotify_token():
+                return get_spotify(_retried=True)
             clear_spotify_tokens()
             return jsonify({'connected': False})
         return jsonify({'connected': True, 'playing': False})
