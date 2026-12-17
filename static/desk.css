@@ -1265,12 +1265,19 @@ html[data-card="glass"] .card {
     border-color: rgba(255, 255, 255, .13);
 }
 html[data-theme="light"][data-card="glass"] .card { background-color: rgba(255, 252, 246, .5); border-color: rgba(255, 255, 255, .6); }
-html[data-card="glass"] .card { --well: rgba(0, 0, 0, .25); }
-html[data-theme="light"][data-card="glass"] .card { --well: rgba(255, 255, 255, .55); }
+/* Cam: iç yüzeyler (kısayol kutuları, not kağıdı, takvim, sahne çerçeveleri) de yarı saydam */
+html[data-card="glass"] .card {
+    --card: rgba(26, 22, 34, .38); --card-2: rgba(255, 255, 255, .06); --paper: rgba(255, 255, 255, .07);
+    --well: rgba(0, 0, 0, .25); --frame: rgba(255, 255, 255, .16);
+}
+html[data-theme="light"][data-card="glass"] .card {
+    --card: rgba(255, 252, 246, .5); --card-2: rgba(255, 255, 255, .45); --paper: rgba(255, 255, 255, .55);
+    --well: rgba(255, 255, 255, .55); --frame: rgba(255, 255, 255, .75);
+}
 
 html[data-card="ink"] .card {
     color-scheme: dark;
-    --card: #0f1628; --card-2: #141d33; --paper: #16203a; --paper-ink: #e6ecff; --well: #0a1020;
+    --card: #0f1628; --card-2: #141d33; --paper: #16203a; --paper-ink: #e6ecff; --well: #0a1020; --frame: #24345e;
     --edge: rgba(140, 170, 255, .13); --edge-hi: rgba(140, 170, 255, .28); --rule: rgba(140, 170, 255, .1);
     --text-primary: #e8eeff; --text-secondary: #9fb0d6; --text-muted: #6a7aa0;
     background-image: linear-gradient(160deg, rgba(120, 150, 255, .1), transparent 42%), var(--grain);
@@ -1279,7 +1286,7 @@ html[data-card="ink"] .card {
 }
 html[data-card="matte"] .card {
     color-scheme: dark;
-    --card: #131313; --card-2: #191919; --paper: #1d1d1d; --paper-ink: #ececec; --well: #0b0b0b;
+    --card: #131313; --card-2: #191919; --paper: #1d1d1d; --paper-ink: #ececec; --well: #0b0b0b; --frame: #2c2c2c;
     --edge: rgba(255, 255, 255, .06); --edge-hi: rgba(255, 255, 255, .15); --rule: rgba(255, 255, 255, .06);
     --text-primary: #ededed; --text-secondary: #a6a6a6; --text-muted: #6c6c6c;
     background-image: none;
