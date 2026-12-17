@@ -6,7 +6,7 @@
     <title>Dashboard — {{ username }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Manrope:wght@400;500;600;700;800&family=Shantell+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=11">
+    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=12">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#16110d">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-64.png') }}">
@@ -1359,13 +1359,13 @@
                     const dots = week.map((k, i) => {
                         const on = !!checks[k];
                         const label = `${names[keyToDate(k).getDay()]} ${keyToDate(k).getDate()}`;
-                        return `<button class="habit-dot ${on ? 'on' : ''} ${i === 6 ? 'today' : ''}" onclick="toggleHabit(${h.id}, '${k}')"
-                            title="${label}${on ? ' ✓' : ''}" aria-label="${escapeHtml(h.name)} — ${label}" aria-pressed="${on}">${keyToDate(k).getDate()}</button>`;
+                        return `<button class="habit-dot ${on ? 'on' : ''} ${i === 6 ? 'today' : ''}" onclick="toggleHabit(${h.id}, '${k}', this)"
+                            data-date="${k}" data-label="${label}" title="${label}${on ? ' ✓' : ''}" aria-label="${escapeHtml(h.name)} — ${label}" aria-pressed="${on}">${keyToDate(k).getDate()}</button>`;
                     }).join('');
-                    return `<div class="habit-row">
+                    return `<div class="habit-row" data-habit="${h.id}">
                         <span class="habit-emoji">${escapeHtml(h.emoji || '✅')}</span>
                         <div><div class="habit-name">${escapeHtml(h.name)}</div>
-                            <div class="habit-streak ${s >= 3 ? 'hot' : ''}">${s ? `🔥 ${s} günlük seri` : 'Seri yok, bugün başla'}</div></div>
+                            <div class="habit-streak ${s >= 3 ? 'hot' : ''}">${streakText(s)}</div></div>
                         <div class="habit-days">${dots}</div>
                         <button class="habit-del" onclick="deleteHabit(${h.id})" title="Sil" aria-label="${escapeHtml(h.name)} sil">✕</button>
                     </div>`;
@@ -1406,14 +1406,53 @@
             if (habits) { appData.habits = habits; renderHabits(); }
         }
 
-        function toggleHabit(id, date) {
+        function streakText(s) { return s ? `🔥 ${s} günlük seri` : 'Seri yok, bugün başla'; }
+
+        // Tıklanan daire yerinde güncellenir (liste baştan çizilmez); sunucuya
+        // istenen durum gönderilir. Aynı gün için yalnızca son tıklamanın sonucu
+        // sayılır; istek başarısız olursa o tıklama geri alınır.
+        const habitSeq = {};
+        let habitCalTimer = null;
+        function toggleHabit(id, date, btn) {
             const h = (appData.habits || []).find(h => h.id === id);
             if (!h) return;
             h.checks = h.checks || {};
-            if (h.checks[date]) delete h.checks[date]; else h.checks[date] = true;
-            renderHabits();
-            fetch(`/api/habits/${id}/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date }) })
-                .then(r => r.ok && r.json()).then(habits => { if (habits) { appData.habits = habits; renderHabits(); } }).catch(() => {});
+            const done = !h.checks[date];
+            setHabitCheck(h, date, done, btn, true);
+            const key = `${id}:${date}`;
+            const seq = habitSeq[key] = (habitSeq[key] || 0) + 1;
+            fetch(`/api/habits/${id}/check`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, done }) })
+                .then(r => { if (!r.ok) throw new Error(r.status); })
+                .catch(() => {
+                    if (habitSeq[key] !== seq) return;   // sonra yeni tıklama geldiyse o geçerli
+                    setHabitCheck(h, date, !done, null, false);
+                    showToast('İşaret kaydedilemedi, tekrar dene.', 'error');
+                });
+        }
+
+        function setHabitCheck(h, date, done, btn, animate) {
+            if (done) h.checks[date] = true; else delete h.checks[date];
+            const row = document.querySelector(`.habit-row[data-habit="${h.id}"]`);
+            btn = btn || row?.querySelector(`.habit-dot[data-date="${date}"]`);
+            if (btn) {
+                btn.classList.toggle('on', done);
+                btn.setAttribute('aria-pressed', done);
+                btn.title = btn.dataset.label + (done ? ' ✓' : '');
+                if (animate) {
+                    btn.classList.remove('pop', 'unpop');
+                    void btn.offsetWidth;   // animasyonu yeniden başlat
+                    btn.classList.add(done ? 'pop' : 'unpop');
+                }
+            }
+            const s = habitStreak(h.checks);
+            const st = row?.querySelector('.habit-streak');
+            if (st) { st.textContent = streakText(s); st.classList.toggle('hot', s >= 3); }
+            const habits = appData.habits || [];
+            const best = Math.max(0, ...habits.map(x => habitBest(x.checks || {})));
+            document.getElementById('habit-best').textContent = best ? `En uzun seri: ${best}` : '';
+            renderHabitHeat(habits);
+            clearTimeout(habitCalTimer);   // takvimdeki noktalar: tıklamalar bitince bir kez
+            habitCalTimer = setTimeout(renderCalendar, 400);
         }
 
         function deleteHabit(id) {

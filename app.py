@@ -841,16 +841,22 @@ def delete_habit(habit_id):
 @app.route('/api/habits/<int:habit_id>/check', methods=['POST'])
 @login_required
 def check_habit(habit_id):
-    today = _client_date(request.get_json(silent=True)).isoformat()
+    """{date, done?}: done (true/false) verilirse o duruma ayarlar, böylece
+    hızlı ardışık tıklamalar sıradan bağımsız aynı sonuca varır; verilmezse
+    eskisi gibi tersine çevirir."""
+    body = request.get_json(silent=True) or {}
+    today = _client_date(body).isoformat()
+    want = body.get('done')
     def _check(data):
         for h in data.get('habits', []):
             if h['id'] == habit_id:
                 if 'checks' not in h:
                     h['checks'] = {}
-                if h['checks'].get(today):
-                    del h['checks'][today]
-                else:
+                on = (not h['checks'].get(today)) if not isinstance(want, bool) else want
+                if on:
                     h['checks'][today] = True
+                else:
+                    h['checks'].pop(today, None)
                 break
     data = atomic_update(_check)
     return jsonify(data['habits'])
