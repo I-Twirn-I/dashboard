@@ -143,6 +143,14 @@ DEFAULT_DATA = {
     "pomo_log": {},
     "music_source": "spotify",
     "listenbrainz_user": "",
+    "design": {"frame": "none", "bg": "wood", "card": "doku"},
+}
+
+# ⋯ → Tasarım paneli: kart çerçevesi, arka plan, kart yüzeyi
+DESIGN_OPTIONS = {
+    'frame': ('none', 'neon', 'smoke', 'ember', 'gold'),
+    'bg': ('wood', 'granite', 'flow', 'stars'),
+    'card': ('doku', 'glass', 'ink', 'matte'),
 }
 
 MUSIC_SOURCES = ('spotify', 'youtube')
@@ -704,6 +712,24 @@ def toggle_theme():
             data['theme'] = THEMES[(THEMES.index(cur) + 1) % len(THEMES)]
     data = atomic_update(_toggle)
     return jsonify({'theme': data['theme']})
+
+
+@app.route('/api/design', methods=['POST'])
+@login_required
+@rate_limit(60, 60)
+def set_design():
+    """{frame?, bg?, card?}: yalnızca bilinen değerler kabul edilir."""
+    body = request.get_json(silent=True) or {}
+    changes = {k: body[k] for k in DESIGN_OPTIONS if k in body}
+    if not changes or any(v not in DESIGN_OPTIONS[k] for k, v in changes.items()):
+        return jsonify({'error': 'Geçersiz tasarım seçeneği.'}), 400
+    def _apply(data):
+        cur = data.get('design') if isinstance(data.get('design'), dict) else {}
+        design = {k: cur.get(k) if cur.get(k) in opts else opts[0] for k, opts in DESIGN_OPTIONS.items()}
+        design.update(changes)
+        data['design'] = design
+    data = atomic_update(_apply)
+    return jsonify({'design': data['design']})
 
 
 @app.route('/api/city', methods=['POST'])

@@ -6,7 +6,7 @@
     <title>Dashboard — {{ username }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Manrope:wght@400;500;600;700;800&family=Shantell+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=7">
+    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=8">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#16110d">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-64.png') }}">
@@ -15,8 +15,18 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Masa">
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script>
+        // Son seçilen tema/tasarım boyamadan önce uygulansın (sayfa açılırken ahşaba yanıp sönmesin)
+        try {
+            const t = localStorage.getItem('dashboard_theme');
+            if (t) document.documentElement.setAttribute('data-theme', t);
+            const d = JSON.parse(localStorage.getItem('dashboard_design') || '{}');
+            for (const k of ['frame', 'bg', 'card']) if (d[k]) document.documentElement.setAttribute('data-' + k, d[k]);
+        } catch {}
+    </script>
 </head>
 <body>
+    <div class="bg-layer" aria-hidden="true"></div>
     <div class="bg-orbs" aria-hidden="true"></div>
     <div class="music-glow" id="music-glow" aria-hidden="true"></div>
     <div id="toast-container"></div>
@@ -55,6 +65,8 @@
                     <div class="more-menu" id="more-menu" role="menu">
                         <button type="button" class="more-item more-install" id="install-btn" role="menuitem" onclick="closeMoreMenu();installApp()" hidden>
                             <span class="more-ico">⤓</span><span>Uygulamayı yükle</span></button>
+                        <button type="button" class="more-item" role="menuitem" onclick="closeMoreMenu();openDesign()">
+                            <span class="more-ico">◈</span><span>Tasarım</span></button>
                         <button type="button" class="more-item" role="menuitem" onclick="closeMoreMenu();resetCardOrder()">
                             <span class="more-ico">⊞</span><span>Düzeni sıfırla</span></button>
                         <a href="/api/export" class="more-item" role="menuitem" download onclick="closeMoreMenu()">
@@ -67,6 +79,26 @@
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div class="design-panel" id="design-panel" role="dialog" aria-modal="false" aria-labelledby="design-title" hidden>
+            <div class="design-head">
+                <h2 id="design-title">Tasarım</h2>
+                <button type="button" class="calendar-nav" onclick="closeDesign()" title="Kapat" aria-label="Kapat">✕</button>
+            </div>
+            <section class="design-group">
+                <h3>Çerçeve</h3>
+                <div class="design-opts" data-key="frame"></div>
+            </section>
+            <section class="design-group">
+                <h3>Arka plan</h3>
+                <div class="design-opts" data-key="bg"></div>
+            </section>
+            <section class="design-group">
+                <h3>Kart yüzeyi</h3>
+                <div class="design-opts" data-key="card"></div>
+            </section>
+            <p class="design-note">Seçimler anında uygulanır ve hesabına kaydedilir.</p>
         </div>
 
         <div class="week-summary" id="week-summary" hidden></div>
@@ -382,6 +414,7 @@
             }
 
             applyTheme(appData.theme || 'dark');
+            applyDesign(appData.design);
             initMusic(appData.music_source);
             updateClock();
             setInterval(updateClock, 1000);
@@ -1969,6 +2002,86 @@
             installPrompt = null;
             setInstallVisible(false);
         }
+
+        // ── Tasarım: çerçeve / arka plan / kart yüzeyi ─────────────────────────
+        const DESIGN = {
+            frame: [
+                { id: 'none',  name: 'Sade',          hint: 'İnce, sessiz kenar' },
+                { id: 'neon',  name: 'Neon mor',      hint: 'İçi pembe, nabız gibi atar' },
+                { id: 'smoke', name: 'Kara duman',    hint: 'Kenarlarda dolaşan is' },
+                { id: 'ember', name: 'Dumanlı kızıl', hint: 'Kızıl neon, üstünde duman' },
+                { id: 'gold',  name: 'Altın varak',   hint: 'Üstünden ışık geçer' },
+            ],
+            bg: [
+                { id: 'wood',    name: 'Ahşap',    hint: 'Ceviz masa' },
+                { id: 'granite', name: 'Granit',   hint: 'Siyahla lacivert arası' },
+                { id: 'flow',    name: 'Geçişli',  hint: 'Yavaşça akan renkler' },
+                { id: 'stars',   name: 'Yıldızlı', hint: 'Göz kırpan gece' },
+            ],
+            card: [
+                { id: 'doku',  name: 'Doku',       hint: 'Kağıt dokulu (şimdiki)' },
+                { id: 'glass', name: 'Buzlu cam',  hint: 'Arkası bulanık görünür' },
+                { id: 'ink',   name: 'Mürekkep',   hint: 'Derin lacivert, parlak kenar' },
+                { id: 'matte', name: 'Kömür mat',  hint: 'Dokusuz, sade siyah' },
+            ],
+        };
+        const DESIGN_DEFAULT = { frame: 'none', bg: 'wood', card: 'doku' };
+        let design = { ...DESIGN_DEFAULT };
+
+        function applyDesign(d) {
+            design = { ...DESIGN_DEFAULT };
+            for (const k in DESIGN) if (DESIGN[k].some(o => o.id === d?.[k])) design[k] = d[k];
+            const root = document.documentElement;
+            for (const k in design) root.setAttribute('data-' + k, design[k]);
+            try { localStorage.setItem('dashboard_design', JSON.stringify(design)); } catch {}
+            document.querySelectorAll('.design-opt').forEach(b => {
+                const on = design[b.dataset.key] === b.dataset.id;
+                b.classList.toggle('on', on);
+                b.setAttribute('aria-checked', on);
+            });
+        }
+
+        function renderDesignPanel() {
+            document.querySelectorAll('.design-opts').forEach(box => {
+                const key = box.dataset.key;
+                box.setAttribute('role', 'radiogroup');
+                box.innerHTML = DESIGN[key].map(o => `
+                    <button type="button" class="design-opt" role="radio" data-key="${key}" data-id="${o.id}"
+                            onclick="chooseDesign('${key}','${o.id}')" title="${o.hint}">
+                        <span class="design-swatch sw-${key}-${o.id}"><i></i></span>
+                        <b>${o.name}</b><small>${o.hint}</small>
+                    </button>`).join('');
+            });
+            applyDesign(design);
+        }
+
+        function chooseDesign(key, id) {
+            if (design[key] === id) return;
+            applyDesign({ ...design, [key]: id });
+            appData.design = { ...design };
+            fetch('/api/design', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: id }) })
+                .then(r => { if (!r.ok) showToast('Tasarım kaydedilemedi.', 'error'); })
+                .catch(() => showToast('Tasarım kaydedilemedi.', 'error'));
+        }
+
+        function openDesign() {
+            const p = document.getElementById('design-panel');
+            if (!p.querySelector('.design-opt')) renderDesignPanel();
+            p.hidden = false;
+            requestAnimationFrame(() => p.classList.add('open'));
+            p.querySelector('.design-opt.on')?.focus({ preventScroll: true });
+        }
+        function closeDesign() {
+            const p = document.getElementById('design-panel');
+            if (p.hidden) return;
+            p.classList.remove('open');
+            setTimeout(() => { if (!p.classList.contains('open')) p.hidden = true; }, 250);
+        }
+        document.addEventListener('click', e => {
+            const p = document.getElementById('design-panel');
+            if (!p.hidden && !p.contains(e.target) && !e.target.closest('#more-picker')) closeDesign();
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDesign(); });
 
         // ── ⋯ menüsü ───────────────────────────────────────────────────────────
         function toggleMoreMenu(e) {

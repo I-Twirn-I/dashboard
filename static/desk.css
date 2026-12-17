@@ -682,7 +682,7 @@ button:focus-visible, a:focus-visible, .calendar-day:focus-visible, .habit-dot:f
 .pomo-stat-val { font: 600 1.15rem var(--font-display); font-variant-numeric: tabular-nums; color: var(--accent); }
 .pomo-stat-val.weekly { color: var(--success); }
 .pomo-stat-lbl { font-size: .75rem; color: var(--text-muted); }
-.pomo-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; flex: 1; min-height: 44px; max-height: 80px; margin-top: 10px; }
+.pomo-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; flex: 1; min-height: 44px; max-height: 130px; margin-top: auto; padding-top: 14px; }
 .pomo-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
 .pomo-bar i { display: block; width: 100%; max-width: 22px; min-height: 3px; border-radius: 4px 4px 2px 2px; background: var(--edge-hi); transition: height .5s cubic-bezier(.3, 1.2, .5, 1); }
 .pomo-bar.has i { background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--card))); }
@@ -1073,3 +1073,290 @@ button:focus-visible, a:focus-visible, .calendar-day:focus-visible, .habit-dot:f
 @media (prefers-reduced-motion: reduce) {
     .more-menu, .more-item { transition: none; }
 }
+/* ══ Tasarım: çerçeve (data-frame), arka plan (data-bg), kart yüzeyi (data-card) ══
+   Hepsi <html> üzerindeki niteliklerle seçilir; ⋯ → Tasarım panelinden değişir. */
+
+@property --fa { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes frameSpin { to { --fa: 360deg; } }
+
+/* Çerçeve halkası: kartın kenarında 2px'lik bant (içi maskeyle oyulur) */
+html[data-frame="neon"] .card::after,
+html[data-frame="ember"] .card::after,
+html[data-frame="gold"] .card::after {
+    content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    border-radius: inherit; padding: 2px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+}
+html[data-frame="neon"] .card, html[data-frame="neon"] .card:hover,
+html[data-frame="ember"] .card, html[data-frame="ember"] .card:hover,
+html[data-frame="gold"] .card, html[data-frame="gold"] .card:hover { border-color: transparent; }
+
+/* Neon mor: mor tüp, içi pembe; ışık halkada dolaşır, parıltı nabız gibi */
+html[data-frame="neon"] .card::after {
+    background: conic-gradient(from var(--fa), #ff8fe0, #c05cff 20%, #ff6fd8 40%, #ffd1f4 50%, #ff6fd8 60%, #b24dff 80%, #ff8fe0);
+    animation: frameSpin 9s linear infinite;
+}
+html[data-frame="neon"] .card {
+    box-shadow: 0 0 0 1px rgba(150, 70, 255, .85), inset 0 0 16px -4px rgba(255, 105, 215, .45),
+                0 0 14px rgba(170, 80, 255, .5), 0 0 34px -4px rgba(200, 90, 255, .35), var(--shadow-lg);
+    animation: neonPulse 3.4s ease-in-out infinite;
+}
+@keyframes neonPulse {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(150, 70, 255, .85), inset 0 0 16px -4px rgba(255, 105, 215, .45),
+                           0 0 14px rgba(170, 80, 255, .5), 0 0 34px -4px rgba(200, 90, 255, .35), var(--shadow-lg); }
+    50%      { box-shadow: 0 0 0 1px rgba(170, 95, 255, .95), inset 0 0 22px -4px rgba(255, 120, 220, .6),
+                           0 0 20px rgba(185, 95, 255, .7), 0 0 48px -2px rgba(215, 100, 255, .5), var(--shadow-lg); }
+    53%      { box-shadow: 0 0 0 1px rgba(150, 70, 255, .7), inset 0 0 14px -4px rgba(255, 105, 215, .35),
+                           0 0 10px rgba(170, 80, 255, .4), 0 0 26px -4px rgba(200, 90, 255, .28), var(--shadow-lg); }
+    56%      { box-shadow: 0 0 0 1px rgba(170, 95, 255, .95), inset 0 0 20px -4px rgba(255, 120, 220, .55),
+                           0 0 18px rgba(185, 95, 255, .65), 0 0 44px -2px rgba(215, 100, 255, .45), var(--shadow-lg); }
+}
+
+/* Duman: kenar boyunca kayan sis dokusu (iki katman, ters yönlere) */
+html[data-frame="smoke"] .card::before,
+html[data-frame="ember"] .card::before {
+    content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+    background-image: var(--smoke), var(--smoke);
+    background-size: 320px 320px, 460px 460px;
+    -webkit-mask: linear-gradient(90deg, #000, transparent 22px, transparent calc(100% - 22px), #000),
+                  linear-gradient(180deg, #000, transparent 22px, transparent calc(100% - 22px), #000);
+            mask: linear-gradient(90deg, #000, transparent 22px, transparent calc(100% - 22px), #000),
+                  linear-gradient(180deg, #000, transparent 22px, transparent calc(100% - 22px), #000);
+    animation: smokeDrift 26s linear infinite;
+}
+:root {
+    --smoke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .62 0 0 0 0 .62 0 0 0 0 .66 0 0 0 2.4 -1.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+}
+@keyframes smokeDrift {
+    from { background-position: 0 0, 0 0; }
+    to   { background-position: 320px -320px, -460px -460px; }
+}
+html[data-frame="smoke"] .card, html[data-frame="smoke"] .card:hover {
+    border: 2px solid #050506;
+    animation: smokeBreath 6s ease-in-out infinite;
+}
+@keyframes smokeBreath {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(90, 90, 100, .22), inset 0 0 22px 2px rgba(0, 0, 0, .7), 0 0 22px 4px rgba(0, 0, 0, .85), 0 0 54px 10px rgba(8, 8, 12, .6), var(--shadow-lg); }
+    50%      { box-shadow: 0 0 0 1px rgba(120, 120, 130, .3), inset 0 0 30px 4px rgba(0, 0, 0, .8), 0 0 32px 8px rgba(0, 0, 0, .92), 0 0 80px 18px rgba(10, 10, 14, .7), var(--shadow-lg); }
+}
+html[data-frame="smoke"] .card::before { opacity: .9; filter: brightness(.38) contrast(1.3); }
+html[data-frame="smoke"] .card::before { background-size: 260px 260px, 380px 380px; }
+html[data-theme="light"][data-frame="smoke"] .card::before { filter: invert(1); opacity: .45; }
+
+/* Dumanlı kızıl: kızıl neon + üstünden geçen koyu duman, ara ara titrer */
+html[data-frame="ember"] .card::after {
+    background: conic-gradient(from var(--fa), #ff3b2f, #ff8a5c 15%, #d4140f 35%, #ff4a3a 55%, #ffb199 62%, #e01b12 80%, #ff3b2f);
+    animation: frameSpin 12s linear infinite, emberFlicker 4.6s steps(1, end) infinite;
+}
+html[data-frame="ember"] .card::before { opacity: .85; filter: sepia(1) saturate(2.2) hue-rotate(-30deg) brightness(.36) contrast(1.3); }
+html[data-frame="ember"] .card {
+    box-shadow: 0 0 0 1px rgba(200, 20, 15, .8), inset 0 0 18px -6px rgba(255, 60, 40, .5),
+                0 0 16px rgba(255, 40, 25, .45), 0 0 40px -6px rgba(255, 30, 20, .35), var(--shadow-lg);
+    animation: emberGlow 5s ease-in-out infinite;
+}
+@keyframes emberGlow {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(200, 20, 15, .8), inset 0 0 18px -6px rgba(255, 60, 40, .5),
+                           0 0 16px rgba(255, 40, 25, .45), 0 0 40px -6px rgba(255, 30, 20, .35), var(--shadow-lg); }
+    50%      { box-shadow: 0 0 0 1px rgba(230, 40, 25, .9), inset 0 0 24px -6px rgba(255, 80, 50, .6),
+                           0 0 24px rgba(255, 50, 30, .6), 0 0 56px -4px rgba(255, 40, 25, .45), var(--shadow-lg); }
+}
+@keyframes emberFlicker {
+    0%, 100% { opacity: 1; } 62% { opacity: .55; } 63% { opacity: 1; } 65% { opacity: .7; } 66% { opacity: 1; }
+}
+
+/* Altın varak: altın kenar, üstünden yavaşça bir ışık süzülür */
+html[data-frame="gold"] .card::after {
+    background: linear-gradient(115deg, #7a5a22, #c9a04e 30%, #f3d98f 44%, #fff6d6 50%, #f3d98f 56%, #c9a04e 70%, #7a5a22) 0 0 / 300% 100%;
+    animation: goldSheen 7s ease-in-out infinite;
+}
+html[data-frame="gold"] .card { box-shadow: 0 0 0 1px rgba(120, 88, 30, .7), 0 0 22px -6px rgba(240, 200, 110, .35), var(--shadow-lg); }
+@keyframes goldSheen { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+
+/* ── Arka planlar: .bg-layer masanın üstünü örter (ahşapta gizli) ─────────── */
+.bg-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; display: none; }
+html[data-bg="granite"] .bg-layer, html[data-bg="flow"] .bg-layer, html[data-bg="stars"] .bg-layer { display: block; }
+
+/* Granit: siyahla koyu lacivert arası, ince taneli */
+html[data-bg="granite"] .bg-layer {
+    background-color: #0b1020;
+    background-image:
+        radial-gradient(ellipse 70% 55% at var(--lamp-x, 60%) -10%, rgba(120, 150, 220, .1), transparent 70%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='1' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .66 0 0 0 0 .7 0 0 0 0 .8 0 0 0 12 -9.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='1' seed='21' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .24 0 0 0 0 .34 0 0 0 5 -2.85'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='2' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 .01 0 0 0 6 -2.7'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.01' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .12 0 0 0 0 .26 0 0 0 1.6 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"),
+        linear-gradient(160deg, #0d1326, #07090f 55%, #0a1022);
+}
+html[data-theme="light"][data-bg="granite"] .bg-layer {
+    background-color: #c5cad6;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .12 0 0 0 0 .2 0 0 0 9 -6.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .6 0 0 0 0 .72 0 0 0 1.4 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"),
+        linear-gradient(160deg, #d3d8e3, #b9bfcd);
+}
+
+/* Geçişli: büyük yumuşak renk lekeleri çok yavaş döner */
+html[data-bg="flow"] .bg-layer { background: #0b0c1c; }
+html[data-bg="flow"] .bg-layer::before,
+html[data-bg="flow"] .bg-layer::after {
+    content: ''; position: absolute; width: 160vmax; height: 160vmax;
+    left: calc(50% - 80vmax); top: calc(50% - 80vmax);
+}
+html[data-bg="flow"] .bg-layer::before {
+    background:
+        radial-gradient(circle at 30% 30%, rgba(98, 46, 190, .75), transparent 34%),
+        radial-gradient(circle at 72% 38%, rgba(18, 92, 150, .7), transparent 32%),
+        radial-gradient(circle at 45% 75%, rgba(170, 40, 120, .55), transparent 30%);
+    animation: flowTurn 70s linear infinite;
+}
+html[data-bg="flow"] .bg-layer::after {
+    background:
+        radial-gradient(circle at 65% 70%, rgba(30, 140, 150, .45), transparent 30%),
+        radial-gradient(circle at 25% 60%, rgba(70, 40, 160, .5), transparent 28%);
+    animation: flowTurn 95s linear infinite reverse;
+}
+html[data-theme="light"][data-bg="flow"] .bg-layer { background: #efe9f4; }
+html[data-theme="light"][data-bg="flow"] .bg-layer::before,
+html[data-theme="light"][data-bg="flow"] .bg-layer::after { opacity: .45; }
+@keyframes flowTurn { to { transform: rotate(360deg); } }
+
+/* Yıldızlı: gece mavisi gök, iki katman yıldız farklı ritimde göz kırpar */
+html[data-bg="stars"] .bg-layer {
+    background: radial-gradient(ellipse 120% 70% at 50% 120%, #22204a, transparent 60%),
+                linear-gradient(180deg, #050816, #0b1230 65%, #141738);
+}
+html[data-bg="stars"] .bg-layer::before,
+html[data-bg="stars"] .bg-layer::after { content: ''; position: absolute; inset: 0; }
+html[data-bg="stars"] .bg-layer::before {
+    background-image:
+        radial-gradient(1.2px 1.2px at 20px 30px, #fff, transparent),
+        radial-gradient(1px 1px at 90px 140px, #cfe0ff, transparent),
+        radial-gradient(1.4px 1.4px at 160px 60px, #fff, transparent),
+        radial-gradient(1px 1px at 210px 190px, #ffe9c9, transparent),
+        radial-gradient(1px 1px at 55px 220px, #fff, transparent);
+    background-size: 240px 240px;
+    animation: twinkle 5s ease-in-out infinite alternate;
+}
+html[data-bg="stars"] .bg-layer::after {
+    background-image:
+        radial-gradient(1.6px 1.6px at 70px 80px, #fff, transparent),
+        radial-gradient(1px 1px at 250px 40px, #d6e4ff, transparent),
+        radial-gradient(1.2px 1.2px at 180px 260px, #fff, transparent),
+        radial-gradient(2px 2px at 300px 170px, rgba(255, 255, 255, .9), transparent);
+    background-size: 340px 340px;
+    animation: twinkle 7s ease-in-out -3s infinite alternate-reverse;
+}
+@keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+html[data-theme="light"][data-bg="stars"] .bg-layer {
+    background: radial-gradient(ellipse 90% 60% at 50% 110%, #f7d9c4, transparent 65%), linear-gradient(180deg, #cdd8f0, #e9e6f2);
+}
+html[data-theme="light"][data-bg="stars"] .bg-layer::before,
+html[data-theme="light"][data-bg="stars"] .bg-layer::after { filter: invert(1); opacity: .25; animation: none; }
+
+/* ── Kart yüzeyleri ─────────────────────────────────────────────────────── */
+html[data-card="glass"] .card {
+    background-color: rgba(26, 22, 34, .38);
+    background-image: linear-gradient(160deg, rgba(255, 255, 255, .09), transparent 38%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+            backdrop-filter: blur(16px) saturate(150%);
+    border-color: rgba(255, 255, 255, .13);
+}
+html[data-theme="light"][data-card="glass"] .card { background-color: rgba(255, 252, 246, .5); border-color: rgba(255, 255, 255, .6); }
+html[data-card="glass"] .card { --well: rgba(0, 0, 0, .25); }
+html[data-theme="light"][data-card="glass"] .card { --well: rgba(255, 255, 255, .55); }
+
+html[data-card="ink"] .card {
+    color-scheme: dark;
+    --card: #0f1628; --card-2: #141d33; --paper: #16203a; --paper-ink: #e6ecff; --well: #0a1020;
+    --edge: rgba(140, 170, 255, .13); --edge-hi: rgba(140, 170, 255, .28); --rule: rgba(140, 170, 255, .1);
+    --text-primary: #e8eeff; --text-secondary: #9fb0d6; --text-muted: #6a7aa0;
+    background-image: linear-gradient(160deg, rgba(120, 150, 255, .1), transparent 42%), var(--grain);
+    box-shadow: inset 0 1px 0 rgba(160, 190, 255, .12), var(--shadow-lg);
+    color: var(--text-primary);
+}
+html[data-card="matte"] .card {
+    color-scheme: dark;
+    --card: #131313; --card-2: #191919; --paper: #1d1d1d; --paper-ink: #ececec; --well: #0b0b0b;
+    --edge: rgba(255, 255, 255, .06); --edge-hi: rgba(255, 255, 255, .15); --rule: rgba(255, 255, 255, .06);
+    --text-primary: #ededed; --text-secondary: #a6a6a6; --text-muted: #6c6c6c;
+    background-image: none;
+    box-shadow: 0 18px 34px -20px rgba(0, 0, 0, .9);
+    color: var(--text-primary);
+}
+
+/* ── Tasarım paneli ─────────────────────────────────────────────────────── */
+.design-panel {
+    position: fixed; top: 74px; right: 22px; z-index: 70;
+    width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 86px); overflow-y: auto;
+    padding: 16px 16px 12px;
+    background: var(--card); background-image: var(--grain);
+    border: 1px solid var(--edge-hi); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg), 0 0 50px -12px var(--accent-glow);
+    opacity: 0; transform: translateY(-8px) scale(.97); transform-origin: top right;
+    transition: opacity .22s ease, transform .28s cubic-bezier(.2, .9, .3, 1.25);
+}
+.design-panel.open { opacity: 1; transform: none; }
+.design-panel[hidden] { display: none; }
+.design-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.design-head h2 { font: 600 1.3rem var(--font-display); }
+.design-group { margin-top: 8px; }
+.design-group h3 {
+    font: 700 .7rem var(--font-main); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 7px;
+}
+.design-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.design-opt {
+    position: relative; display: flex; flex-direction: column; gap: 2px; text-align: left;
+    padding: 7px 7px 8px; border-radius: var(--radius-sm); cursor: pointer;
+    background: var(--well); border: 1px solid var(--edge); color: var(--text-primary);
+    font: inherit; transition: border-color .15s, transform .15s;
+}
+.design-opt:hover, .design-opt:focus-visible { border-color: var(--edge-hi); transform: translateY(-1px); outline: none; }
+.design-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px -4px var(--accent-glow); }
+.design-opt.on::after {
+    content: '✓'; position: absolute; top: 4px; right: 6px; width: 18px; height: 18px; border-radius: 50%;
+    display: grid; place-items: center; font: 800 .7rem var(--font-main);
+    background: var(--accent); color: var(--accent-ink);
+}
+.design-opt b { font-size: .82rem; margin-top: 4px; }
+.design-opt small { font-size: .68rem; color: var(--text-muted); line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+.design-opt b { white-space: normal; }
+.design-note { margin-top: 12px; font-size: .72rem; color: var(--text-muted); text-align: center; }
+
+/* Küçük önizlemeler */
+.design-swatch {
+    display: grid; place-items: center; height: 38px; border-radius: 7px; overflow: hidden;
+    background: #16110d var(--wood); background-size: 300px 140px;
+}
+.design-swatch i { display: block; width: 54%; height: 58%; border-radius: 6px; background: #221d19; }
+.sw-frame-none i  { border: 1px solid rgba(255, 236, 210, .15); }
+.sw-frame-neon i  { box-shadow: inset 0 0 0 1.5px #ff8fe0, 0 0 0 1px #a24dff, 0 0 10px #b25cff; animation: swPulse 2.4s ease-in-out infinite; }
+.sw-frame-smoke i { box-shadow: inset 0 0 0 1.5px #050505, inset 0 0 10px rgba(150, 150, 160, .45), 0 0 10px 2px #000; }
+.sw-frame-ember i { box-shadow: inset 0 0 0 1.5px #ff3b2f, inset 0 0 9px rgba(120, 110, 110, .55), 0 0 10px #ff2a1a; animation: swPulse 3s ease-in-out infinite; }
+.sw-frame-gold i  { box-shadow: inset 0 0 0 1.5px #e3c172, 0 0 8px rgba(240, 200, 110, .4); }
+@keyframes swPulse { 50% { filter: brightness(1.35); } }
+.sw-bg-wood     { background: #16110d var(--wood); }
+.sw-bg-granite  { background: radial-gradient(circle at 30% 40%, rgba(40, 60, 120, .5), transparent 50%), radial-gradient(1px 1px at 10px 10px, #c8d0e6, transparent) 0 0 / 7px 9px, #0a0e1a; }
+.sw-bg-flow     { background: linear-gradient(120deg, #4b2496, #12557f 50%, #8e2268); }
+.sw-bg-stars    { background: radial-gradient(1px 1px at 8px 9px, #fff, transparent) 0 0 / 17px 15px, linear-gradient(#050816, #141738); }
+.sw-bg-wood i, .sw-bg-granite i, .sw-bg-flow i, .sw-bg-stars i { display: none; }
+.sw-card-doku i  { background: #221d19 var(--grain); border: 1px solid rgba(255, 236, 210, .1); }
+.sw-card-glass i { background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.sw-card-ink i   { background: linear-gradient(160deg, #1b2846, #0f1628); border: 1px solid rgba(140, 170, 255, .25); }
+.sw-card-matte i { background: #131313; }
+
+/* ⋯ menüsünde Tasarım satırı eklendi: gecikme sırası */
+.more-picker.open .more-item:nth-child(5) { transition-delay: .12s; }
+.more-picker.open .more-item:nth-child(7) { transition-delay: .15s; }
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-frame] .card, html[data-frame] .card::before, html[data-frame] .card::after,
+    .bg-layer::before, .bg-layer::after, .design-swatch i { animation: none !important; }
+    .design-panel { transition: none; }
+}
+/* Yeni arka planlarda selamlama yazısı dokuya karışmasın */
+html[data-bg="granite"] .greeting, html[data-bg="flow"] .greeting, html[data-bg="stars"] .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 0 18px rgba(0, 0, 0, .5); }
+html[data-theme="light"][data-bg] .greeting { text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
