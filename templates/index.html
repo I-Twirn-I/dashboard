@@ -6,7 +6,7 @@
     <title>Dashboard — {{ username }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Manrope:wght@400;500;600;700;800&family=Shantell+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=12">
+    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=14">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#16110d">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-64.png') }}">
@@ -237,7 +237,10 @@
                 <div class="card-header"><span class="card-title">Kısayollar</span></div>
                 <div class="bookmarks-grid" id="bookmarks-list"></div>
                 <div class="add-bookmark-form">
-                    <input type="text" id="bm-icon" placeholder="🔗" maxlength="4" />
+                    <span class="emoji-field" data-set="bm">
+                        <input type="text" id="bm-icon" placeholder="🔗" maxlength="4" aria-label="Kısayol simgesi" autocomplete="off" />
+                        <span class="emoji-pop" role="listbox" aria-label="Simge seç"></span>
+                    </span>
                     <input type="text" id="bm-name" placeholder="İsim" />
                     <input type="text" id="bm-url" placeholder="URL (ör: https://...)" />
                     <button class="btn-small" onclick="addBookmark()">+ Ekle</button>
@@ -320,7 +323,10 @@
                     <div class="habit-heat" id="habit-heat"></div>
                 </div>
                 <div class="add-habit-form">
-                    <input type="text" id="habit-emoji" placeholder="✅" maxlength="4" aria-label="Alışkanlık simgesi" />
+                    <span class="emoji-field" data-set="habit">
+                        <input type="text" id="habit-emoji" placeholder="✅" maxlength="4" aria-label="Alışkanlık simgesi" autocomplete="off" />
+                        <span class="emoji-pop" role="listbox" aria-label="Simge seç"></span>
+                    </span>
                     <input type="text" id="habit-name" placeholder="Yeni alışkanlık..." aria-label="Alışkanlık adı" onkeydown="if(event.key==='Enter')addHabit()" />
                     <button class="btn-small" onclick="addHabit()">Ekle</button>
                 </div>
@@ -420,6 +426,7 @@
 
             applyTheme(appData.theme || 'dark');
             applyDesign(appData.design);
+            initEmojiPickers();
             initMusic(appData.music_source);
             updateClock();
             setInterval(updateClock, 1000);
@@ -2127,6 +2134,41 @@
             if (!p.hidden && !p.contains(e.target) && !e.target.closest('#more-picker')) closeDesign();
         });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDesign(); });
+
+        // ── Emoji seçici (kısayol ve alışkanlık simgesi) ───────────────────────
+        const EMOJI_SETS = {
+            bm:    ['🔗', '🎵', '🎬', '🎮', '📚', '💻', '💼', '🛒', '📰', '✉️', '🎨', '⭐'],
+            habit: ['💧', '📖', '🏃', '🧘', '💪', '🥗', '😴', '📝', '🌱', '🗣️', '💊', '🎯'],
+        };
+        function openEmoji(f) {
+            document.querySelectorAll('.emoji-field.open').forEach(o => { if (o !== f) o.classList.remove('open'); });
+            const v = f.querySelector('input').value.trim();
+            f.querySelectorAll('.emoji-opt').forEach(b => b.classList.toggle('on', b.dataset.e === v));
+            f.classList.add('open');
+        }
+        function initEmojiPickers() {
+            document.querySelectorAll('.emoji-field').forEach(f => {
+                const input = f.querySelector('input'), pop = f.querySelector('.emoji-pop');
+                pop.innerHTML = EMOJI_SETS[f.dataset.set].map(e =>
+                    `<button type="button" class="emoji-opt" role="option" data-e="${e}" aria-label="${e}">${e}</button>`).join('');
+                input.addEventListener('focus', () => openEmoji(f));
+                input.addEventListener('click', () => openEmoji(f));
+                pop.addEventListener('mousedown', e => e.preventDefault());   // tıklarken yazı kutusu odağı kaybetmesin
+                pop.addEventListener('click', e => {
+                    const b = e.target.closest('.emoji-opt');
+                    if (!b) return;
+                    input.value = b.dataset.e;
+                    f.classList.remove('open');
+                    // sıradaki alana geç (kısayolda isim, alışkanlıkta ad)
+                    f.parentElement.querySelector(':scope > input')?.focus();
+                });
+                f.addEventListener('focusout', e => { if (!f.contains(e.relatedTarget)) f.classList.remove('open'); });
+                input.addEventListener('keydown', e => { if (e.key === 'Escape') f.classList.remove('open'); });
+            });
+            document.addEventListener('click', e => {
+                document.querySelectorAll('.emoji-field.open').forEach(f => { if (!f.contains(e.target)) f.classList.remove('open'); });
+            });
+        }
 
         // ── ⋯ menüsü ───────────────────────────────────────────────────────────
         function toggleMoreMenu(e) {
