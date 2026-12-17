@@ -143,12 +143,13 @@ DEFAULT_DATA = {
     "pomo_log": {},
     "music_source": "spotify",
     "listenbrainz_user": "",
-    "design": {"frame": "none", "bg": "wood", "card": "doku"},
+    "design": {"frame": "none", "screen": "none", "bg": "wood", "card": "doku"},
 }
 
-# ⋯ → Tasarım paneli: kart çerçevesi, arka plan, kart yüzeyi
+# ⋯ → Tasarım paneli: kart çerçevesi, ekran çerçevesi, arka plan, kart yüzeyi
 DESIGN_OPTIONS = {
     'frame': ('none', 'neon', 'smoke', 'ember', 'gold'),
+    'screen': ('none', 'neon', 'smoke', 'ember', 'gold'),
     'bg': ('wood', 'granite', 'flow', 'stars'),
     'card': ('doku', 'glass', 'ink', 'matte'),
 }
@@ -718,7 +719,7 @@ def toggle_theme():
 @login_required
 @rate_limit(60, 60)
 def set_design():
-    """{frame?, bg?, card?}: yalnızca bilinen değerler kabul edilir."""
+    """{frame?, screen?, bg?, card?}: yalnızca bilinen değerler kabul edilir."""
     body = request.get_json(silent=True) or {}
     changes = {k: body[k] for k in DESIGN_OPTIONS if k in body}
     if not changes or any(v not in DESIGN_OPTIONS[k] for k, v in changes.items()):

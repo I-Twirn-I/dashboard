@@ -6,7 +6,7 @@
     <title>Dashboard — {{ username }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,0..100;1,9..144,400..700,0..100&family=Manrope:wght@400;500;600;700;800&family=Shantell+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=8">
+    <link rel="stylesheet" href="{{ url_for('static', filename='desk.css') }}?v=9">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#16110d">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='icons/favicon-64.png') }}">
@@ -21,13 +21,14 @@
             const t = localStorage.getItem('dashboard_theme');
             if (t) document.documentElement.setAttribute('data-theme', t);
             const d = JSON.parse(localStorage.getItem('dashboard_design') || '{}');
-            for (const k of ['frame', 'bg', 'card']) if (d[k]) document.documentElement.setAttribute('data-' + k, d[k]);
+            for (const k of ['frame', 'screen', 'bg', 'card']) if (d[k]) document.documentElement.setAttribute('data-' + k, d[k]);
         } catch {}
     </script>
 </head>
 <body>
     <div class="bg-layer" aria-hidden="true"></div>
     <div class="bg-orbs" aria-hidden="true"></div>
+    <div class="screen-frame" aria-hidden="true"><div class="sf-smoke"></div><div class="sf-ring"></div></div>
     <div class="music-glow" id="music-glow" aria-hidden="true"></div>
     <div id="toast-container"></div>
 
@@ -87,8 +88,12 @@
                 <button type="button" class="calendar-nav" onclick="closeDesign()" title="Kapat" aria-label="Kapat">✕</button>
             </div>
             <section class="design-group">
-                <h3>Çerçeve</h3>
+                <h3>Kart çerçevesi</h3>
                 <div class="design-opts" data-key="frame"></div>
+            </section>
+            <section class="design-group">
+                <h3>Ekran çerçevesi</h3>
+                <div class="design-opts" data-key="screen"></div>
             </section>
             <section class="design-group">
                 <h3>Arka plan</h3>
@@ -2025,7 +2030,8 @@
                 { id: 'matte', name: 'Kömür mat',  hint: 'Dokusuz, sade siyah' },
             ],
         };
-        const DESIGN_DEFAULT = { frame: 'none', bg: 'wood', card: 'doku' };
+        DESIGN.screen = DESIGN.frame;   // ekran çerçevesi: kart çerçevesiyle aynı seçenekler
+        const DESIGN_DEFAULT = { frame: 'none', screen: 'none', bg: 'wood', card: 'doku' };
         let design = { ...DESIGN_DEFAULT };
 
         function applyDesign(d) {

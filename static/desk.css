@@ -1360,3 +1360,90 @@ html[data-card="matte"] .card {
 /* Yeni arka planlarda selamlama yazısı dokuya karışmasın */
 html[data-bg="granite"] .greeting, html[data-bg="flow"] .greeting, html[data-bg="stars"] .greeting { text-shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 0 18px rgba(0, 0, 0, .5); }
 html[data-theme="light"][data-bg] .greeting { text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
+
+/* ══ Ekran çerçevesi (data-screen): tüm pencerenin kenarı ══════════════════
+   Yalnızca transform/opacity canlandırılır (tam ekran katmanı her karede
+   yeniden boyanmasın): ışık halkası .sf-ring, duman .sf-smoke, iç parıltı
+   .screen-frame::before. */
+.screen-frame { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
+html[data-screen="neon"] .screen-frame, html[data-screen="smoke"] .screen-frame,
+html[data-screen="ember"] .screen-frame, html[data-screen="gold"] .screen-frame { display: block; }
+
+.screen-frame::before { content: ''; position: absolute; inset: 0; }
+.sf-ring {
+    position: absolute; inset: 0; overflow: hidden; padding: 4px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+            mask-composite: exclude;
+}
+.sf-ring::before {
+    content: ''; position: absolute; width: 150vmax; height: 150vmax;
+    left: calc(50% - 75vmax); top: calc(50% - 75vmax);
+}
+.sf-smoke {
+    position: absolute; inset: 0; overflow: hidden; display: none;
+    -webkit-mask: linear-gradient(90deg, #000, transparent 90px, transparent calc(100% - 90px), #000),
+                  linear-gradient(180deg, #000, transparent 90px, transparent calc(100% - 90px), #000);
+            mask: linear-gradient(90deg, #000, transparent 90px, transparent calc(100% - 90px), #000),
+                  linear-gradient(180deg, #000, transparent 90px, transparent calc(100% - 90px), #000);
+}
+.sf-smoke::before {
+    content: ''; position: absolute; inset: -320px;
+    background: var(--smoke) 0 0 / 320px 320px;
+    animation: sfDrift 34s linear infinite;
+}
+html[data-screen="smoke"] .sf-smoke, html[data-screen="ember"] .sf-smoke { display: block; }
+@keyframes sfDrift { to { transform: translate(320px, -320px); } }
+@keyframes sfTurn { to { transform: rotate(360deg); } }
+
+/* Neon mor */
+html[data-screen="neon"] .sf-ring::before {
+    background: conic-gradient(#ff8fe0, #c05cff 20%, #ff6fd8 40%, #ffd1f4 50%, #ff6fd8 60%, #b24dff 80%, #ff8fe0);
+    animation: sfTurn 14s linear infinite;
+}
+html[data-screen="neon"] .screen-frame::before {
+    box-shadow: inset 0 0 0 5px rgba(150, 70, 255, .85), inset 0 0 28px rgba(255, 105, 215, .4), inset 0 0 90px rgba(170, 80, 255, .28);
+    animation: sfPulse 3.4s ease-in-out infinite;
+}
+@keyframes sfPulse { 0%, 100% { opacity: .75; } 50% { opacity: 1; } 53% { opacity: .6; } 56% { opacity: 1; } }
+
+/* Kara duman */
+html[data-screen="smoke"] .sf-ring { background: #050506; }
+html[data-screen="smoke"] .sf-smoke::before { filter: brightness(.38) contrast(1.3); opacity: .95; }
+html[data-screen="smoke"] .screen-frame::before {
+    box-shadow: inset 0 0 0 1px rgba(120, 120, 130, .25), inset 0 0 50px 12px rgba(0, 0, 0, .85), inset 0 0 130px 34px rgba(0, 0, 0, .5);
+    animation: sfBreath 6s ease-in-out infinite;
+}
+@keyframes sfBreath { 0%, 100% { opacity: .8; } 50% { opacity: 1; } }
+
+/* Dumanlı kızıl */
+html[data-screen="ember"] .sf-ring { animation: emberFlicker 4.6s steps(1, end) infinite; }
+html[data-screen="ember"] .sf-ring::before {
+    background: conic-gradient(#ff3b2f, #ff8a5c 15%, #d4140f 35%, #ff4a3a 55%, #ffb199 62%, #e01b12 80%, #ff3b2f);
+    animation: sfTurn 18s linear infinite;
+}
+html[data-screen="ember"] .sf-smoke::before { filter: sepia(1) saturate(2.2) hue-rotate(-30deg) brightness(.36) contrast(1.3); opacity: .9; }
+html[data-screen="ember"] .screen-frame::before {
+    box-shadow: inset 0 0 0 5px rgba(200, 20, 15, .8), inset 0 0 30px rgba(255, 50, 30, .45), inset 0 0 100px rgba(255, 30, 20, .22);
+    animation: sfBreath 5s ease-in-out infinite;
+}
+
+/* Altın varak */
+html[data-screen="gold"] .sf-ring::before {
+    background: linear-gradient(115deg, #7a5a22, #c9a04e 30%, #f3d98f 44%, #fff6d6 50%, #f3d98f 56%, #c9a04e 70%, #7a5a22);
+    animation: sfTurn 24s linear infinite;
+}
+html[data-screen="gold"] .screen-frame::before { box-shadow: inset 0 0 0 5px rgba(120, 88, 30, .7), inset 0 0 40px rgba(240, 200, 110, .2); }
+
+/* Panel önizlemeleri: ekranın kenarı */
+.design-swatch[class*="sw-screen-"] i { width: 100%; height: 100%; border-radius: 7px; background: transparent; }
+.sw-screen-none i  { box-shadow: inset 0 0 0 1px rgba(255, 236, 210, .14); }
+.sw-screen-neon i  { box-shadow: inset 0 0 0 2px #ff8fe0, inset 0 0 0 3px #a24dff, inset 0 0 14px #b25cff; animation: swPulse 2.4s ease-in-out infinite; }
+.sw-screen-smoke i { box-shadow: inset 0 0 0 2px #050505, inset 0 0 16px 5px rgba(0, 0, 0, .9); }
+.sw-screen-ember i { box-shadow: inset 0 0 0 2px #ff3b2f, inset 0 0 14px rgba(255, 42, 26, .7); animation: swPulse 3s ease-in-out infinite; }
+.sw-screen-gold i  { box-shadow: inset 0 0 0 2px #e3c172, inset 0 0 12px rgba(240, 200, 110, .35); }
+
+@media (prefers-reduced-motion: reduce) {
+    .screen-frame::before, .sf-ring, .sf-ring::before, .sf-smoke::before { animation: none !important; }
+}
